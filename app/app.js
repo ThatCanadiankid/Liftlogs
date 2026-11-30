@@ -2,7 +2,7 @@
  * Lift Log app script. Plain browser JS, no modules, no build step. Loaded after vendor/body-muscles.umd.min.js
  * (global `BodyMuscles`). Sections, top to bottom:
  *   1. Constants and muscle groups (DAYS, M, GN/GRP, helpers)
- *   2. State and persistence (S, save, savePlan, toast)
+ *   2. State and persistence (S, save, savePlan, toast, theme)
  *   3. Body map (RG mapping, SPLITS, bodyState, heat, mount, splitRegions, paintSplits)
  *   4. Today screen (rest day, rows, Push/Pull/Legs/Core legend, home, paint)
  *   5. Workout actions (begin, tog, finish, delSave, pause, ask dialog, discard)
@@ -152,6 +152,24 @@ function toast(m) {
   clearTimeout(tt);
   tt = setTimeout(() => t.classList.remove('show'), 2200);
 }
+/* Theme: 'system' (follow the phone), 'light' or 'dark'. A per-device setting under its own key, so it's not in
+   S or in backups. index.html applies the same rule before the first paint; applyTheme() keeps it current. */
+const TK = 'liftlog.theme',
+  osDark = matchMedia('(prefers-color-scheme: dark)');
+let theme = 'system';
+try {
+  theme = localStorage.getItem(TK) || 'system';
+} catch (x) {}
+function applyTheme() {
+  const d = theme === 'dark' || (theme !== 'light' && osDark.matches);
+  document.documentElement.dataset.theme = d ? 'dark' : 'light';
+  // Status bar: both theme-color metas carry the colour in use, whatever their media query says.
+  document
+    .querySelectorAll('meta[name=theme-color]')
+    .forEach(m => m.setAttribute('content', d ? '#161a23' : '#eceef3'));
+}
+applyTheme();
+osDark.addEventListener('change', applyTheme);
 
 /* ---------- 3. Body map ---------- */
 /* @emmorts/body-muscles. Each muscle maps to library regions (both sides unless central). Names starting
@@ -551,6 +569,13 @@ const I = {
 };
 const GRIP =
   '<svg viewBox="0 0 14 22" aria-hidden="true"><circle cx="3.5" cy="4" r="1.8"/><circle cx="10.5" cy="4" r="1.8"/><circle cx="3.5" cy="11" r="1.8"/><circle cx="10.5" cy="11" r="1.8"/><circle cx="3.5" cy="18" r="1.8"/><circle cx="10.5" cy="18" r="1.8"/></svg>';
+const THEMES = [
+  ['system', 'System'],
+  ['light', 'Light'],
+  ['dark', 'Dark']
+];
+const themeRow = () =>
+  `<div class="thm"><span><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 0 0 16z" fill="currentColor"/></svg>Theme</span><div class="seg" role="radiogroup" aria-label="Theme">${THEMES.map(([v, l]) => `<button role="radio" aria-checked="${theme === v}" class="${theme === v ? 'on' : ''}" data-a="theme" data-t="${v}">${l}</button>`).join('')}</div></div>`;
 const mix = l => {
   const c = [0, 0, 0, 0];
   l.forEach(x => (c[gi(x.muscle)] += +x.sets || 0));
@@ -574,6 +599,7 @@ function planView() {
         ? `<div class="day full" data-day="${i}"><span class="grip" data-drag="${i}" aria-label="Drag to move">${GRIP}</span><div class="mid"><div class="dn">${d}${b}</div><div class="ls">${l.map(x => e(x.name)).join(', ')}</div><div class="mx">${mix(l)}<small>${l.length} exercises, ${l.reduce((a, x) => a + x.sets, 0)} sets</small></div></div><button class="btn alt" data-a="open" data-day="${i}">Edit</button></div>`
         : `<div class="day rest" data-day="${i}"><div class="mid"><div class="dn">${d}${b}</div><small>Rest day</small></div><button class="btn ico" data-a="add" data-day="${i}">${I.plus}Add workout</button></div>`;
     }).join('') +
+    themeRow() +
     BK
   );
 }
@@ -827,6 +853,16 @@ document.addEventListener('click', ev => {
   else if (a === 'gstep') {
     const i = t.parentNode.querySelector('input');
     i.value = goalIn(goalIn(i.value, GOAL) + +t.dataset.d, GOAL);
+  } else if (a === 'theme') {
+    theme = t.dataset.t;
+    try {
+      localStorage.setItem(TK, theme);
+    } catch (x) {}
+    applyTheme();
+    document.querySelectorAll('.seg button').forEach(b => {
+      b.classList.toggle('on', b.dataset.t === theme);
+      b.setAttribute('aria-checked', b.dataset.t === theme);
+    });
   } else if (a === 'year') {
     yearOpen = !yearOpen;
     t.classList.toggle('open', yearOpen);

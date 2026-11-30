@@ -29,29 +29,29 @@
   --nav: 76px;
   color-scheme: light;
 }
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #161a23;
-    --s1: #1f2431;
-    --s2: #2a3142;
-    --ink: #eef0f6;
-    --mut: #8f98ad;
-    --line: #2c3446;
-    --body: #262d3d;
-    --mus: #343d53;
-    --glow: rgba(255, 255, 255, 0.34);
-    --c0: #f2575d;
-    --c1: #5b8dff;
-    --c2: #f5b83d;
-    --c3: #3cc68a;
-    --on0: #1c0a0d;
-    --on1: #07122f;
-    --on2: #261a00;
-    --on3: #04210f;
-    --cta: #eef0f6;
-    --on-cta: #161a23;
-    color-scheme: dark;
-  }
+/* Dark tokens. data-theme is set on <html> by the script in index.html and by applyTheme() in app.js,
+   from the theme picker (System follows the phone's setting). */
+:root[data-theme='dark'] {
+  --bg: #161a23;
+  --s1: #1f2431;
+  --s2: #2a3142;
+  --ink: #eef0f6;
+  --mut: #8f98ad;
+  --line: #2c3446;
+  --body: #262d3d;
+  --mus: #343d53;
+  --glow: rgba(255, 255, 255, 0.34);
+  --c0: #f2575d;
+  --c1: #5b8dff;
+  --c2: #f5b83d;
+  --c3: #3cc68a;
+  --on0: #1c0a0d;
+  --on1: #07122f;
+  --on2: #261a00;
+  --on3: #04210f;
+  --cta: #eef0f6;
+  --on-cta: #161a23;
+  color-scheme: dark;
 }
 
 html {
@@ -1226,7 +1226,62 @@ select.f {
   transform: translate(-50%, -50%) scale(1);
 }
 
-/* backup and restore */
+/* theme picker and backup and restore, at the bottom of Edit plan */
+.thm {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 22px 0 0;
+  padding: 7px 7px 7px 16px;
+  background: var(--s1);
+  border: 1.5px solid var(--line);
+  border-radius: 20px;
+  font-weight: 600;
+  font-size: 15px;
+}
+.thm > span {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.thm > span svg {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  color: var(--mut);
+}
+.seg {
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 14px;
+  background: var(--s2);
+}
+.seg button {
+  border: 0;
+  border-radius: 11px;
+  padding: 8px 11px;
+  background: none;
+  color: var(--mut);
+  font:
+    600 13.5px 'Archivo',
+    system-ui,
+    sans-serif;
+  transition:
+    background 0.2s,
+    color 0.2s;
+}
+.seg button.on {
+  background: var(--cta);
+  color: var(--on-cta);
+}
+.thm + .bk {
+  margin-top: 10px;
+}
 .bk {
   margin: 22px 0 0;
 }

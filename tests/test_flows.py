@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """End-to-end behaviour: workout lifecycle, legend, rest day, stale workouts, plan drag, day editor,
-backup export/import, stats (details in test_stats.py). Works on any weekday (the plan is seeded relative to today)."""
+backup export/import, stats (details in test_stats.py), theme picker. Works on any weekday (the plan is seeded relative to today)."""
 import datetime, json, os, sys, tempfile
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from playwright.sync_api import sync_playwright
@@ -103,6 +103,22 @@ def run(url):
         pg.click('nav [data-v=stats]'); chk('Stats shows the map, 18 goal rings and the heatmap', pg.locator('.stage #bm svg').count() > 0 and pg.locator('.ring').count() == 18 and pg.locator('.hm').count() == 1)
         seed(pg, {str(i): [] for i in range(7)}); pg.click('nav [data-v=home]'); pg.wait_for_timeout(300)
         chk('a rest day shows the rest screen and no button', pg.locator('.restbox').count() == 1 and pg.locator('.cta').count() == 0)
+
+        # theme picker (the context emulates a dark phone)
+        th = lambda: pg.evaluate("[document.documentElement.dataset.theme,getComputedStyle(document.body).backgroundColor,"
+                                 "[...document.querySelectorAll('meta[name=theme-color]')].map(m=>m.content).join()]")
+        pg.click('nav [data-v=edit]'); pg.wait_for_timeout(200)
+        chk('theme picker on Edit plan, System selected by default', pg.locator('.seg button.on').inner_text() == 'System' and th()[0] == 'dark')
+        pg.click('.seg [data-t=light]'); pg.wait_for_timeout(300)
+        chk('Light overrides a dark phone, status bar included (%s)' % th(), th() == ['light', 'rgb(236, 238, 243)', '#eceef3,#eceef3'])
+        pg.reload(); pg.wait_for_selector('h1')
+        chk('the choice survives a reload, and data is untouched', th()[0] == 'light' and 'theme' not in S())
+        pg.click('nav [data-v=edit]'); pg.click('.seg [data-t=system]'); pg.wait_for_timeout(300)
+        chk('System goes back to the phone setting', th() == ['dark', 'rgb(22, 26, 35)', '#161a23,#161a23'])
+        pg.emulate_media(color_scheme='light'); pg.wait_for_timeout(200)
+        chk('System follows the phone when it changes', th()[0] == 'light')
+        pg.click('.seg [data-t=dark]'); pg.wait_for_timeout(300)
+        chk('Dark overrides a light phone', th() == ['dark', 'rgb(22, 26, 35)', '#161a23,#161a23'] and pg.locator('.seg button.on').inner_text() == 'Dark')
         b.close()
     if errs: print('  page errors:', errs)
     return all(res) and not errs

@@ -20,7 +20,7 @@ The app was built in a long chat session before this repo existed. This file cap
 ```
 app/                      Everything the website serves. Published to GitHub Pages as-is
   index.html              Markup shell: head metas, <main id="app">, #toast, bottom <nav>, script/style tags
-  styles.css              All styles. Light tokens in :root, dark tokens in a prefers-color-scheme block
+  styles.css              All styles. Light tokens in :root, dark tokens in :root[data-theme='dark']
   app.js                  The whole app (about 1000 lines, 10 numbered sections, see its header comment)
   vendor/body-muscles.umd.min.js   @emmorts/body-muscles 2.1.1 (Apache-2.0). Never edit
   fonts/archivo-variable.woff2     Archivo variable subset, axes wght 100-900 and wdth 62-125 (OFL)
@@ -48,10 +48,10 @@ Test setup, done once: `pip install -r requirements-dev.txt` then `python3 -m pl
 ## How app.js works
 
 - **Rendering:** each view is an HTML string built by `home()`, `planView()`, `dayView()` or `stats()`, then put into `<main id="app">` by `render()`. `render()` destroys and recreates the body-map chart each time. During a live workout, `paint()` updates the map, the Push/Pull/Legs/Core strip and the progress text in place without a full re-render.
-- **Events:** one delegated `click` listener routes on `data-a` attributes (`nav, begin, resume, delsave, fin, tog, add, open, back, sel, up, down, del, addex, exp, imp, gstep, year`). One `input` listener handles `data-f` fields (`s` = sets in a live workout; `name`, `muscle`, `sets` in the day editor). Dragging uses pointer events on `[data-drag]` handles.
+- **Events:** one delegated `click` listener routes on `data-a` attributes (`nav, begin, resume, delsave, fin, tog, add, open, back, sel, up, down, del, addex, exp, imp, gstep, year, theme`). One `input` listener handles `data-f` fields (`s` = sets in a live workout; `name`, `muscle`, `sets` in the day editor). Dragging uses pointer events on `[data-drag]` handles.
 - **Dialogs:** `ask(title, msg, buttons, extra)`. A button with `c:` needs a second tap and shows that text on the first tap; Discard uses this. `extra` is optional HTML above the buttons (the goal stepper), and `ask` returns the overlay so a button's `f` can read inputs from it.
 - **Long press:** holding a `.ring` for 450 ms opens `goalDialog()`; moving more than 10px cancels (so the row still scrolls). The click that can follow the release is swallowed once (within 300 ms) so it can't hit the new dialog.
-- **Globals:** `S` (state), `view` (`home|edit|stats`), `editDay` (0-6 or null), `cur` (expanded exercise id), `dr` (drag state), `lp` (long-press state), `yearOpen` (heatmap shows the year), `chart`, `tone` (the map's colour function) and `VR` (paint values for the split regions, keyed by clone class).
+- **Globals:** `S` (state), `view` (`home|edit|stats`), `editDay` (0-6 or null), `cur` (expanded exercise id), `dr` (drag state), `lp` (long-press state), `yearOpen` (heatmap shows the year), `chart`, `tone` (the map's colour function), `theme` (`system|light|dark`) and `VR` (paint values for the split regions, keyed by clone class).
 - **Saving:** `save()` writes `S` to localStorage. `savePlan()` also stamps `S.pm`; call it after any plan edit. (The artifact variant's cloud-sync code, `col` and `sync()`, was removed from this app.)
 - **Days:** day indexes are Monday = 0 to Sunday = 6 (`dow()`). Dates are local `YYYY-MM-DD` strings (`key()`).
 
@@ -107,7 +107,7 @@ S = {
 - **Heatmap:** this month's calendar (Monday first), each day shaded in four chalk steps by that day's sets (under 10, 10-19, 20-29, 30+), today outlined, future days faded. Tapping it reveals the year as one GitHub-style grid (`yearGrid()`): a column per week (Monday on top, M/W/F labels, a month label above the week holding each month's 1st), cut into two bands of consecutive weeks so it fits 390px. The user asked for it not to be split per month. Tapping again goes back. The user's words: "a heatmap that shows the days you've logged this month. When clicked, it reveals the year."
 - The user chose: brightness relative to the goal (not a fixed count), default goal 10 sets.
 
-**Theme:** follows the operating system's light or dark setting. The `theme-color` meta tags and the manifest colours match the backgrounds (#161a23 dark, #eceef3 light). The user specifically complained about "jarring blue" status bars in an earlier version, so keep them matched.
+**Theme:** a System / Light / Dark picker sits on Edit plan, above Backup & restore (requested 2026-11-30; System is the default and follows the phone). The choice is stored per device in localStorage key `liftlog.theme`, outside `S` and backups. A small script in `index.html`'s head sets `data-theme="dark|light"` on `<html>` before the first paint; `applyTheme()` in `app.js` applies the same rule, follows OS changes while on System, and sets both `theme-color` metas to the background in use. In `styles.css`, light tokens are on `:root` and dark tokens on `:root[data-theme='dark']` (no `prefers-color-scheme` block any more). The status bar matches the backgrounds (#161a23 dark, #eceef3 light); the user specifically complained about "jarring blue" status bars in an earlier version, so keep them matched. The manifest's single splash colour is the dark one.
 
 ## Design system ("plate rack")
 
@@ -217,6 +217,7 @@ This is an earlier variant of the same app, published as a claude.ai artifact. I
 8. **Repo restructure:** the code was split into readable files (`index.html`, `styles.css`, `app.js`, `vendor/`, `fonts/`) with a release script and a test suite, ready for Claude Code.
 9. **GitHub Pages:** hosting moved from Caddy to GitHub Pages (first through an Actions workflow, then, by the user's choice, straight from the `main` branch with the app under `/app/`). A cleanup pass merged the three split functions into the `SPLITS` table, removed the artifact variant's cloud-sync leftovers and tidied the CSS with no visual change. `sw.js` now skips the HTTP cache when installing.
 10. **Stats page:** the body map of this week's sets in one colour, the goal rings with hold-to-edit goals (new `goals` field), and the month heatmap that expands to the year. `regionState()` now builds the map state for both Today and Stats.
+11. **Theme picker:** System / Light / Dark on Edit plan; the app previously only followed the phone.
 
 ## Ideas the user may ask for next (not built)
 
