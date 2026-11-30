@@ -180,6 +180,8 @@ python3 tests/screenshots.py             # dark+light phone screenshots of every
 4. If you add a file to `app/`, add it to `FILES` in `sw.js`. If any listed file is missing, the service worker install fails and phones silently keep the old version.
 5. Note the change history: until this repo existed, the server held a single inlined `index.html` (same as today's `dist/lift-log-standalone.html`), with service-worker versions up to `liftlog-v12`. This repo's first release (`liftlog-v13`) switches the server to separate files. It's the same origin and the same storage key, so data carries over.
 
+**GitHub Pages:** `.github/workflows/pages.yml` also deploys `app/` to GitHub Pages on every push to `main` that touches `app/` (Pages source must be set to "GitHub Actions" in the repo settings). In the deployed copy only, it appends the short commit hash to `VERSION` in `sw.js` (for example `liftlog-v13-a1b2c3d`) so phones always update; the repo's `sw.js` is untouched and `tools/release.py` still bumps the number. Pages is a separate origin from the Caddy server, so its localStorage is separate too.
+
 The standalone single file is the fallback for running without a server: it can be opened straight from Android's Files app in Chrome. Storage there is less reliable, so the user should export backups often.
 
 ## reference/claude-artifact-version.html
