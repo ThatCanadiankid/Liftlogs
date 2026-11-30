@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """End-to-end behaviour: workout lifecycle, legend, rest day, stale workouts, plan drag, day editor,
-backup export/import, stats. Works on any weekday (the plan is seeded relative to today)."""
+backup export/import, stats (details in test_stats.py). Works on any weekday (the plan is seeded relative to today)."""
 import datetime, json, os, sys, tempfile
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from playwright.sync_api import sync_playwright
@@ -93,14 +93,14 @@ def run(url):
         pg.click('details.bk summary'); pg.wait_for_timeout(200)
         with pg.expect_download() as d: pg.click('[data-a=exp]')
         data = json.load(open(d.value.path()))
-        chk('export downloads a liftlog JSON', data.get('app') == 'liftlog' and set(data['data']) == {'pm', 'logs', 'active', 'plan'})
+        chk('export downloads a liftlog JSON', data.get('app') == 'liftlog' and set(data['data']) == {'pm', 'logs', 'active', 'plan', 'goals'})
         data['data']['plan'][str(t)] = [ex(99, 'Restored Row', 'Lats', 5)]
         f = os.path.join(tempfile.mkdtemp(), 'backup.json'); json.dump(data, open(f, 'w'))
         pg.set_input_files('#imp', f); pg.wait_for_timeout(300); pg.click('.dlg .btn:has-text("Restore")'); pg.wait_for_timeout(400)
         chk('import restores the backup', S()['plan'][str(t)][0]['name'] == 'Restored Row')
 
         # stats and rest day
-        pg.click('nav [data-v=stats]'); chk('Stats shows its empty state', pg.locator('.empty').count() == 1)
+        pg.click('nav [data-v=stats]'); chk('Stats shows the map, 18 goal rings and the heatmap', pg.locator('.stage #bm svg').count() > 0 and pg.locator('.ring').count() == 18 and pg.locator('.hm').count() == 1)
         seed(pg, {str(i): [] for i in range(7)}); pg.click('nav [data-v=home]'); pg.wait_for_timeout(300)
         chk('a rest day shows the rest screen and no button', pg.locator('.restbox').count() == 1 and pg.locator('.cta').count() == 0)
         b.close()

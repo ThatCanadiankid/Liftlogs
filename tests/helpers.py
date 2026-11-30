@@ -65,3 +65,26 @@ def lit(page, wait=450):
     page.wait_for_timeout(wait); return page.evaluate(LIT_JS)
 
 DAYS_OFFSET_REST = 1   # test_flows keeps the day after today empty so it can drag onto it
+
+
+def log(date, sets_by_muscle):
+    """A saved workout for `date` (a datetime.date) with the given {muscle: sets}, shaped like app.js writes it."""
+    mon = date - datetime.timedelta(days=date.weekday())
+    return {'date': date.isoformat(), 'week': mon.isoformat(), 'weekday': date.weekday(), 'startedAt': 0,
+            'finishedAt': 0, 'exercises': [{'name': m + ' ex', 'muscle': m, 'sets': s, 'done': True}
+                                           for m, s in sets_by_muscle.items()], 'setsByMuscle': dict(sets_by_muscle)}
+
+
+def history(seed=7):
+    """A plausible year of saved workouts up to today, for screenshots. This week is just today, with a fixed mix."""
+    import random
+    rnd, today, logs = random.Random(seed), datetime.date.today(), {}
+    monday = today - datetime.timedelta(days=today.weekday())
+    d = datetime.date(today.year, 1, 1)
+    while d < monday:
+        if rnd.random() < 0.42:
+            logs[d.isoformat()] = log(d, {m: rnd.choice([3, 4, 6, 8, 10]) for m in rnd.sample(MUSCLES, 4)})
+        d += datetime.timedelta(days=1)
+    logs[today.isoformat()] = log(today, {'Chest': 10, 'Front Delt': 6, 'Lateral Delt': 8, 'Triceps': 4, 'Lats': 12,
+                                          'Upper Back': 6, 'Biceps': 9, 'Rear Delt': 3, 'Quads': 5, 'Abs': 2})
+    return logs

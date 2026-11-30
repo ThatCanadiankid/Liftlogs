@@ -88,7 +88,9 @@ h2,
 .sets,
 .cta,
 .lc b,
-.ord {
+.ord,
+.rv b,
+.step input {
   font-family: 'Archivo', system-ui, sans-serif;
   font-stretch: 125%;
   font-weight: 800;
@@ -531,9 +533,8 @@ body:has(.cta)::after {
   height: calc(var(--nav) + 136px + env(safe-area-inset-bottom, 0px));
 }
 
-/* rest day and empty states */
-.restbox,
-.empty {
+/* rest day */
+.restbox {
   text-align: center;
   padding: 30px 12px;
 }
@@ -570,21 +571,282 @@ body:has(.cta)::after {
     transform: translateY(-3px);
   }
 }
-.empty {
-  border: 1.5px dashed color-mix(in srgb, var(--mut) 55%, transparent);
-  border-radius: 30px;
-  padding: 36px 20px;
-  margin-top: 8px;
-}
-.empty svg {
-  width: 120px;
-  height: auto;
-  margin-bottom: 10px;
-}
-.restbox p,
-.empty p {
+.restbox p {
   max-width: 30ch;
   margin: 0 auto;
+}
+
+/* stats: section heading, goal rings, heatmap */
+.sh {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 22px 0 8px;
+}
+.sh h2 {
+  font-size: 22px;
+  margin: 0;
+  white-space: nowrap;
+}
+.sh small {
+  font-size: 13px;
+  text-align: right;
+}
+.rings {
+  display: flex;
+  gap: 4px;
+  overflow-x: auto;
+  margin: 0 -16px;
+  padding: 6px 16px 10px;
+  scroll-padding: 0 16px;
+  scroll-snap-type: x proximity;
+  scrollbar-width: none;
+}
+.rings::-webkit-scrollbar {
+  display: none;
+}
+.ring {
+  flex: none;
+  width: 78px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+  border: 0;
+  padding: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  scroll-snap-align: start;
+  touch-action: pan-x;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.rc {
+  position: relative;
+  width: 66px;
+  height: 66px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--s1);
+  transition: scale 0.45s cubic-bezier(0.3, 0.7, 0.4, 1);
+}
+.ring.press .rc {
+  scale: 0.88;
+}
+.rc > svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  rotate: -90deg;
+  fill: none;
+  stroke-width: 5;
+}
+.rc .tr {
+  stroke: color-mix(in srgb, var(--g) 16%, var(--line));
+}
+.rc .pg {
+  stroke: var(--g);
+  stroke-linecap: round;
+  animation: ringfill 0.8s cubic-bezier(0.3, 0.8, 0.3, 1);
+}
+@keyframes ringfill {
+  from {
+    stroke-dasharray: 0 100;
+  }
+}
+.rv {
+  position: relative;
+  display: flex;
+  align-items: baseline;
+}
+.rv b {
+  font-size: 20px;
+}
+.rv small {
+  font-size: 11px;
+  font-weight: 700;
+}
+.rn {
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.2;
+  text-align: center;
+  color: var(--mut);
+}
+.ring.hit .rn {
+  color: var(--ink);
+}
+.badge {
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--g);
+  color: var(--on);
+  display: grid;
+  place-items: center;
+  box-shadow: 0 0 0 3px var(--bg);
+}
+.badge svg {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 3.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.hm {
+  margin-top: 18px;
+  background: var(--s1);
+  border: 1px solid var(--line);
+  border-radius: 26px;
+  padding: 16px;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.hmh {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.hmh h2 {
+  font-size: 22px;
+  margin: 0 0 2px;
+}
+.hmh small {
+  font-size: 13px;
+}
+.hm .cv {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: var(--mut);
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: rotate 0.25s;
+}
+.hm.open .cv {
+  rotate: 180deg;
+}
+.hm.open span.vm,
+.hm:not(.open) span.vy {
+  display: none;
+}
+.fold {
+  display: grid;
+  grid-template-rows: 1fr;
+  transition:
+    grid-template-rows 0.35s cubic-bezier(0.3, 0.8, 0.3, 1),
+    opacity 0.25s;
+}
+.fold > div {
+  min-height: 0;
+  overflow: hidden;
+  /* room for today's outline ring, which would otherwise be clipped */
+  margin: 0 -5px;
+  padding: 0 5px 5px;
+}
+.hm.open .fold.vm,
+.hm:not(.open) .fold.vy {
+  grid-template-rows: 0fr;
+  opacity: 0;
+}
+.cal {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 6px;
+  margin-top: 14px;
+}
+.cal .wd {
+  font-size: 11.5px;
+  font-weight: 600;
+  text-align: center;
+  color: var(--mut);
+}
+.c {
+  aspect-ratio: 1;
+  border-radius: 9px;
+  display: grid;
+  place-items: center;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--mut);
+  background: var(--s2);
+}
+.c.l1 {
+  background: color-mix(in srgb, var(--ink) 26%, var(--s2));
+  color: var(--ink);
+}
+.c.l2 {
+  background: color-mix(in srgb, var(--ink) 50%, var(--s2));
+  color: var(--ink);
+}
+.c.l3 {
+  background: color-mix(in srgb, var(--ink) 76%, var(--s2));
+  color: var(--bg);
+}
+.c.l4 {
+  background: color-mix(in srgb, var(--ink) 90%, var(--s2));
+  color: var(--bg);
+}
+.c.now {
+  box-shadow:
+    0 0 0 2px var(--s1),
+    0 0 0 3.5px var(--ink);
+}
+.c.fut {
+  opacity: 0.45;
+}
+.yr {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 14px 12px;
+  margin-top: 14px;
+}
+.mm small {
+  font-size: 12px;
+  font-weight: 600;
+}
+.mm.cur small {
+  color: var(--ink);
+}
+.cal.mini {
+  gap: 2px;
+  margin-top: 4px;
+}
+.cal.mini .c {
+  border-radius: 3px;
+}
+.cal.mini .c.now {
+  box-shadow: 0 0 0 1.5px var(--ink);
+}
+.key {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  margin-top: 14px;
+}
+.key small {
+  font-size: 11.5px;
+  margin: 0 4px;
+}
+.key .c {
+  width: 13px;
+  height: 13px;
+  border-radius: 4px;
 }
 
 /* edit plan */
@@ -897,6 +1159,40 @@ select.f {
   padding: 15px;
   border-radius: 16px;
   font-size: 16px;
+}
+.step {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 18px;
+}
+.step .btn {
+  flex: none;
+  width: 56px;
+  height: 56px;
+  padding: 0;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+}
+.step input {
+  flex: 1;
+  min-width: 0;
+  height: 64px;
+  border: 0;
+  border-radius: 20px;
+  text-align: center;
+  font-size: 34px;
+  color: var(--ink);
+  background: var(--s2);
+  box-shadow: inset 0 0 0 2px var(--g);
+  appearance: textfield;
+  -moz-appearance: textfield;
+}
+.step input::-webkit-inner-spin-button,
+.step input::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
 }
 #toast {
   position: fixed;
