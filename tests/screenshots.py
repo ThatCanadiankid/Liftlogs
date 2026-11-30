@@ -33,6 +33,7 @@ def shoot(url, scheme):
         pg.click('nav [data-v=edit]'); sh('07-edit-plan')
         pg.evaluate('scrollTo(0,99999)'); pg.click('details.bk summary'); pg.evaluate('scrollTo(0,99999)'); sh('08-edit-backup')
         top(); pg.click('[data-a=open][data-day="%d"]' % today_dow()); pg.click('.ex[data-id=e3]'); sh('09-day-editor')
+        pg.click('.ex.sel .mainm'); pg.wait_for_timeout(450); sh('09b-main-muscle-sheet'); pg.mouse.click(195, 20)
         pg.click('[data-a=back]'); seed(pg, PLAN, logs=history()); pg.click('nav [data-v=stats]'); pg.wait_for_timeout(600); sh('10-stats')
         pg.evaluate('scrollTo(0,520)'); sh('11-stats-month')
         pg.click('.hm'); pg.wait_for_timeout(300); pg.evaluate('scrollTo(0,99999)'); sh('12-stats-year')

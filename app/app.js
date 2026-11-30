@@ -3,7 +3,7 @@
  * (global `BodyMuscles`). Sections, top to bottom:
  *   1. Constants and muscle groups (DAYS, M, GN/GRP, helpers)
  *   2. State and persistence (S, save, savePlan, toast, theme)
- *   3. Body map (RG mapping, SPLITS, bodyState, heat, mount, splitRegions, paintSplits)
+ *   3. Body map (RG mapping, SPLITS, regionState, bodyState, heat, mount, splitRegions, paintSplits)
  *   4. Today screen (rest day, rows, Push/Pull/Legs/Core legend, home, paint)
  *   5. Workout actions (begin, tog, finish, delSave, pause, ask dialog, discard)
  *   6. Backup and restore (BK markup, exportData, importData)
@@ -72,13 +72,6 @@ function muscleSets(items) {
   return t;
 }
 const num = n => Math.round(n * 10) / 10; // 1.5 stays 1.5, 3 stays 3
-const enc = (g, s) => 1 + g * 2 + (s >= 4 ? 1 : 0);
-const tint = (el, m) => {
-  if (!el) return;
-  const g = gi(m);
-  el.style.setProperty('--g', 'var(--c' + g + ')');
-  el.style.setProperty('--on', 'var(--on' + g + ')');
-};
 const gs = m => `style="--g:var(--c${gi(m)});--on:var(--on${gi(m)})"`;
 
 /* ---------- 2. State and persistence (localStorage key liftlog.v1) ---------- */
@@ -218,11 +211,13 @@ const SPLITS = [
   { region: 'biceps', n: 3, take: 2, cls: 'ts' } // thin outer sliver = Triceps; the rest stays Biceps
 ];
 let chart = null,
-  VR = {}, // paint value per split class, e.g. { fd: 2 }, set by regionState()
+  VR = {}, // paint value per split class, e.g. { fd: { i: 2, on: true } }, set by regionState()
   tone = null; // colour function of the map on screen: heat (Today) or glow (Stats)
 /* Turn per-muscle set totals into the library's state. code(muscle, sets) gives each region's intensity;
    when muscles share a region, the one with the most sets decides it. Also fills VR for the split clones. */
-function regionState(t, code) {
+/* rank(muscle, sets) picks the muscle that decides a shared region (default: most sets); sel(muscle) says whether
+   it gets the lit outline and glow (default: yes). */
+function regionState(t, code, rank = (m, s) => s, sel = () => true) {
   const st = {},
     reg = {};
   VR = {};
@@ -230,38 +225,72 @@ function regionState(t, code) {
     const s = t[m];
     for (const b of RG[m] || []) {
       for (const id of b[0] === '@' || CENTRAL.includes(b) ? [b] : [b + '-left', b + '-right']) {
-        const r = reg[id] || (reg[id] = { s: 0, m, top: 0 });
+        const r = reg[id] || (reg[id] = { s: 0, m, top: -1 }),
+          k = rank(m, s);
         r.s += s;
-        if (s > r.top) {
-          r.top = s;
+        if (k > r.top) {
+          r.top = k;
           r.m = m;
         }
       }
     }
   }
   for (const id in reg) {
-    const i = code(reg[id].m, reg[id].s);
-    if (id[0] === '@') VR[id.slice(1)] = i;
-    else st[id] = { intensity: i, selected: true };
+    const i = code(reg[id].m, reg[id].s),
+      on = sel(reg[id].m);
+    if (id[0] === '@') VR[id.slice(1)] = { i, on };
+    else st[id] = { intensity: i, selected: on };
   }
   return st;
 }
-/* Today: the ticked exercises, coloured by group (enc/heat). */
+/* Today. Main muscles of ticked exercises show in their group colour: light under 4 sets, strong from 4 (their
+   own sets plus half of any sets where they're auxiliary). Muscles that are only auxiliary so far show a muted
+   shade of their group colour, with no lit outline. A muscle that's auxiliary in one exercise and main in
+   another shows as main, and goes back to muted if the main exercise is unticked.
+   The library only takes intensities 1-10, and 4 groups x 3 shades is 12, so each render hands out codes to the
+   shades actually on screen (PAL: [group, shade]) and heat() turns a code back into a colour. If more than 10 are
+   needed at once, muted shades fall back to the light shade of the same colour. */
+let PAL = [];
+const SHADE = {
+  s: g => `var(--c${g})`,
+  l: g => `color-mix(in srgb,var(--c${g}) 62%,var(--mus))`,
+  a: g => `color-mix(in srgb,var(--c${g}) 32%,var(--mus))`
+};
 function bodyState() {
-  const t = muscleSets(S.active ? S.active.items.filter(x => x.done) : []);
-  for (const m in t) t[m] = Math.max(1, t[m]);
-  return regionState(t, (m, s) => enc(gi(m), s));
+  const main = {},
+    aux = {},
+    t = {};
+  if (S.active)
+    S.active.items.forEach(x => {
+      if (!x.done) return;
+      main[x.muscle] = (main[x.muscle] || 0) + x.sets;
+      auxOf(x).forEach(m => (aux[m] = (aux[m] || 0) + x.sets * AUX));
+    });
+  const isMain = m => m in main;
+  for (const m in main) t[m] = Math.max(1, main[m] + (aux[m] || 0));
+  for (const m in aux) if (!isMain(m)) t[m] = aux[m];
+  let shade = (m, s) => (isMain(m) ? (s >= 4 ? 's' : 'l') : 'a');
+  const used = new Set(Object.keys(t).map(m => gi(m) + shade(m, t[m])));
+  if (used.size > 10) {
+    const full = shade;
+    shade = (m, s) => (full(m, s) === 'a' ? 'l' : full(m, s));
+  }
+  PAL = [];
+  const code = (m, s) => {
+    const g = gi(m),
+      sh = shade(m, s);
+    let i = PAL.findIndex(p => p[0] === g && p[1] === sh);
+    if (i < 0) i = PAL.push([g, sh]) - 1;
+    return i + 1;
+  };
+  return regionState(t, code, (m, s) => (isMain(m) ? 1e6 : 0) + s, isMain);
 }
 /* Stats: this week's sets in one colour, brighter as each muscle nears its goal (LV steps, full at the goal). */
 const LV = 10; // the library takes intensities 0-10
 const statsState = wk => regionState(wk, (m, s) => Math.max(1, Math.min(LV, Math.ceil((LV * s) / goal(m)))));
 const glow = i =>
   i > 0 ? `color-mix(in srgb,var(--ink) ${Math.round(14 + (76 * i) / LV)}%,var(--mus))` : 'var(--mus)';
-const heat = i => {
-  if (!(i > 0)) return 'var(--mus)';
-  const g = Math.min(3, Math.floor((i - 1) / 2));
-  return (i - 1) % 2 ? `var(--c${g})` : `color-mix(in srgb,var(--c${g}) 62%,var(--mus))`;
-};
+const heat = i => (PAL[i - 1] ? SHADE[PAL[i - 1][1]](PAL[i - 1][0]) : 'var(--mus)');
 function mount() {
   const el = document.getElementById('bm');
   if (!el || !window.BodyMuscles) return;
@@ -318,13 +347,13 @@ function splitRegions() {
 /* The library doesn't know about the clones, so copy the original's style and paint them here. */
 function paintSplits() {
   SPLITS.forEach(({ cls }) => {
-    const v = VR[cls] || 0;
+    const v = VR[cls] || { i: 0, on: false };
     document.querySelectorAll('#bm svg path.' + cls).forEach(c => {
       const o = c.previousElementSibling;
       if (!o) return;
       c.style.cssText = o.style.cssText;
-      c.style.fill = tone(v);
-      if (v > 0) {
+      c.style.fill = tone(v.i);
+      if (v.i > 0 && v.on) {
         c.style.stroke = 'var(--bm-region-stroke-selected)';
         c.style.strokeWidth = 'var(--bm-region-stroke-width-selected)';
         c.style.filter = 'var(--bm-region-active-shadow)';
@@ -613,13 +642,6 @@ const mix = l => {
   l.forEach(x => (c[gi(x.muscle)] += +x.sets || 0));
   return `<span class="mix">${c.map((v, g) => (v ? `<i style="flex:${v};background:var(--c${g})"></i>` : '')).join('')}</span>`;
 };
-const mopts = cur =>
-  GN.map(
-    (n, g) =>
-      `<optgroup label="${n}">${M.filter(m => gi(m) === g)
-        .map(m => `<option${m === cur ? ' selected' : ''}>${m}</option>`)
-        .join('')}</optgroup>`
-  ).join('');
 function planView() {
   const t = dow(new Date());
   return (
@@ -642,6 +664,38 @@ const chips = x =>
       return `<button class="chip${on ? ' on' : ''}" data-a="aux" data-m="${m}" ${gs(m)} aria-pressed="${on}">${m}</button>`;
     })
     .join('')}</div>`;
+/* Main muscle: a big plate-coloured button at the top of the open exercise; it opens a sheet of muscle tiles. */
+const PLATE =
+  '<svg class="plate" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="19" fill="var(--g)"/><circle cx="20" cy="20" r="12.5" fill="none" stroke="var(--on)" stroke-opacity=".32" stroke-width="2"/><circle cx="20" cy="20" r="4.5" fill="var(--s1)"/></svg>';
+const mainBtn = x =>
+  `<button class="mainm" data-a="pickm" aria-haspopup="dialog" aria-label="Main muscle: ${x.muscle}. Tap to change.">${PLATE}<span class="mt"><small>Main muscle</small><b>${x.muscle}</b></span><span class="gp">${GN[gi(x.muscle)]}</span><svg class="cv" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>`;
+function pickMain() {
+  const x = S.plan[editDay].find(x => x.id === cur);
+  if (!x) return;
+  const o = document.createElement('div');
+  o.className = 'ov low';
+  o.innerHTML = `<div class="sheet" role="dialog" aria-modal="true" aria-label="Main muscle"><div class="grab"></div><h2>Main muscle</h2><p class="sub">What this exercise mostly works. It gets the full sets.</p>${GN.map(
+    (n, g) =>
+      `<div class="tg" style="--g:var(--c${g})">${n}</div><div class="tiles">${M.filter(m => gi(m) === g)
+        .map(
+          m =>
+            `<button class="tile${m === x.muscle ? ' on' : ''}" data-m="${m}" ${gs(m)} aria-pressed="${m === x.muscle}">${PLATE}<span>${m}</span>${m === x.muscle ? `<i class="tk">${CK}</i>` : ''}</button>`
+        )
+        .join('')}</div>`
+  ).join('')}</div>`;
+  o.addEventListener('click', ev => {
+    const b = ev.target.closest('.tile');
+    if (b && b.dataset.m !== x.muscle) {
+      x.muscle = b.dataset.m;
+      x.aux = auxOf(x); // the new main muscle can't also be auxiliary
+      if (!x.aux.length) delete x.aux;
+      savePlan();
+      render();
+    }
+    if (b || ev.target === o) o.remove();
+  });
+  document.body.appendChild(o);
+}
 function dayView() {
   const l = S.plan[editDay];
   return (
@@ -650,8 +704,8 @@ function dayView() {
       .map((x, i) =>
         x.id === cur
           ? `<div class="ex sel" data-id="${x.id}" ${gs(x.muscle)}><div class="top" data-a="sel"><span class="ord">${i + 1}</span><b>Exercise ${i + 1}</b></div>
+ ${mainBtn(x)}
  <label>Name</label><input class="f" data-f="name" value="${e(x.name)}" placeholder="e.g. Incline Dumbbell Press" autocomplete="off">
- <label>Main muscle</label><select class="f" data-f="muscle">${mopts(x.muscle)}</select>
  <label>Auxiliary muscles <small>count as half a set</small></label>${chips(x)}
  <label>Default sets</label><input class="f" data-f="sets" type="number" inputmode="numeric" min="0" max="99" value="${x.sets}">
  <div class="ctl"><button class="btn alt ico" data-a="up"${i ? '' : ' disabled'}>${I.up}Up</button><button class="btn alt ico" data-a="down"${i < l.length - 1 ? '' : ' disabled'}>${I.down}Down</button><button class="btn dng" data-a="del">Delete</button></div></div>`
@@ -873,7 +927,8 @@ document.addEventListener('click', ev => {
     editDay = null;
     cur = null;
     render();
-  } else if (a === 'aux') {
+  } else if (a === 'pickm') pickMain();
+  else if (a === 'aux') {
     const x = S.plan[editDay].find(x => x.id === cur);
     if (!x) return;
     const m = t.dataset.m,
@@ -937,13 +992,7 @@ document.addEventListener('input', ev => {
     const x = S.plan[editDay].find(x => x.id === cur);
     if (!x) return;
     if (f === 'name') x.name = v;
-    else if (f === 'muscle') {
-      x.muscle = v;
-      x.aux = auxOf(x); // the new main muscle can't also be auxiliary
-      const card = ev.target.closest('.ex');
-      tint(card, v);
-      card.querySelector('.chips').outerHTML = chips(x);
-    } else x.sets = n;
+    else x.sets = n;
     savePlan();
   }
 });

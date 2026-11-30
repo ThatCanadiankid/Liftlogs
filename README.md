@@ -36,7 +36,7 @@ The bottom dock has three tabs: **Edit** (left), **Today** (centre) and **Stats*
 
 - The page shows today's exercises from your weekly plan, a body map (front and back), and a strip with **Push / Pull / Legs / Core** progress (sets done out of sets planned).
 - Everything is greyed out until you tap **Begin workout**, so you can't tick things by accident.
-- During the workout, tap an exercise (or its round button) to tick it off. Its main and auxiliary muscles light up in their group's colour; 4 or more sets on a muscle gives the stronger shade. The number in the ring on the left is the set count, and you can change it during the workout.
+- During the workout, tap an exercise (or its round button) to tick it off. Its main muscle lights up in its group's colour and its auxiliary muscles in a muted shade; 4 or more sets on a muscle gives the stronger shade. The number in the ring on the left is the set count, and you can change it during the workout.
 - **Finish workout** gives four choices:
   - **Save:** logs the workout. A "Saved for today" banner appears, with a **Delete** button in case you want to redo the day.
   - **Pause:** keeps your ticks so you can pick up later with **Resume workout**.
@@ -49,8 +49,8 @@ The bottom dock has three tabs: **Edit** (left), **Today** (centre) and **Stats*
 
 - One card per weekday. Today's card has a **Today** tag.
 - **Move a workout to another day:** hold the dotted handle on the left of a card and drag it onto a rest day. The phone vibrates when you pick it up and when it lands.
-- **Edit** opens a day. Tap an exercise to change its name, main muscle, auxiliary muscles or default number of sets, move it up or down, or delete it.
-- **Auxiliary muscles:** an exercise has one main muscle and can also work others. For close-grip bench press, pick Chest as the main muscle and tap the Front Delt and Triceps chips. Auxiliary muscles count as half the sets in Stats: 3 sets of close-grip bench logs 3 sets for Chest and 1.5 each for Front Delt and Triceps. They also light up on the body map during a workout. Totals of sets done (the "Saved for today" banner, the weekly summary, the calendar) count each set once. **Add exercise** adds a new one. Exercises with no name are removed when you leave the day.
+- **Edit** opens a day. Tap an exercise to change its main muscle, name, auxiliary muscles or default number of sets, move it up or down, or delete it. The main muscle is the big coloured button at the top: tap it to pick from all 18 muscles.
+- **Auxiliary muscles:** an exercise has one main muscle and can also work others. For close-grip bench press, pick Chest as the main muscle and tap the Front Delt and Triceps chips. Auxiliary muscles count as half the sets in Stats: 3 sets of close-grip bench logs 3 sets for Chest and 1.5 each for Front Delt and Triceps. On the body map during a workout they light up in a muted shade of their colour; if a muscle is also the main muscle of another ticked exercise, it shows in full colour. Totals of sets done (the "Saved for today" banner, the weekly summary, the calendar) count each set once. **Add exercise** adds a new one. Exercises with no name are removed when you leave the day.
 - **Add workout** on a rest day starts a new workout for that day.
 - **Theme**, near the bottom of the page: **System** follows your phone's light or dark setting, **Light** and **Dark** stick to one. The choice is saved on this phone only (it isn't part of backups).
 - **Backup & restore** is the row at the bottom of the page (see [Where your data lives](#where-your-data-lives)).

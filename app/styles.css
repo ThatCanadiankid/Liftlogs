@@ -90,7 +90,8 @@ h2,
 .lc b,
 .ord,
 .rv b,
-.step input {
+.step input,
+.mt b {
   font-family: 'Archivo', system-ui, sans-serif;
   font-stretch: 125%;
   font-weight: 800;
@@ -1104,14 +1105,168 @@ label {
   background: var(--bg);
   color: var(--ink);
 }
-select.f {
-  appearance: none;
-  -webkit-appearance: none;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238f98ad' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
-  background-repeat: no-repeat;
-  background-position: right 12px center;
-  background-size: 20px;
-  padding-right: 40px;
+/* main muscle: the big button in the open exercise and the sheet of tiles it opens */
+.mainm {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 16px 0 2px;
+  padding: 12px 14px 12px 12px;
+  border: 2px solid var(--g);
+  border-radius: 22px;
+  background: color-mix(in srgb, var(--g) 12%, var(--s1));
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  transition: scale 0.15s;
+}
+.mainm:active {
+  scale: 0.98;
+}
+.mainm .plate {
+  flex: none;
+  width: 54px;
+  height: 54px;
+}
+.mt {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.mt small {
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.mt b {
+  font-size: 22px;
+  line-height: 1.1;
+}
+.gp {
+  flex: none;
+  padding: 4px 10px;
+  border-radius: 99px;
+  background: var(--g);
+  color: var(--on);
+  font:
+    700 12px 'Archivo',
+    system-ui,
+    sans-serif;
+}
+.mainm .cv {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: var(--mut);
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.ov.low {
+  align-items: flex-end;
+  padding: 0;
+}
+.sheet {
+  width: 100%;
+  max-width: 520px;
+  max-height: 86vh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 10px 16px calc(20px + env(safe-area-inset-bottom, 0px));
+  background: var(--s1);
+  border: 1px solid var(--line);
+  border-bottom: 0;
+  border-radius: 30px 30px 0 0;
+  box-shadow: 0 -20px 60px rgba(0, 0, 0, 0.4);
+  animation: sheetup 0.32s cubic-bezier(0.2, 1, 0.3, 1);
+}
+@keyframes sheetup {
+  from {
+    transform: translateY(40%);
+    opacity: 0;
+  }
+}
+.grab {
+  width: 40px;
+  height: 5px;
+  margin: 0 auto 14px;
+  border-radius: 3px;
+  background: var(--line);
+}
+.sheet h2 {
+  margin: 0 0 4px;
+  font-size: 22px;
+}
+.sheet > .sub {
+  margin: 0;
+  font-size: 14px;
+}
+.tg {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 18px 0 8px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--mut);
+}
+.tg::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--g);
+}
+.tiles {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.tile {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 58px;
+  padding: 10px 12px 10px 10px;
+  border: 0;
+  border-radius: 18px;
+  background: var(--s2);
+  color: var(--ink);
+  font:
+    650 15px 'Archivo',
+    system-ui,
+    sans-serif;
+  text-align: left;
+}
+.tile .plate {
+  flex: none;
+  width: 30px;
+  height: 30px;
+}
+.tile span {
+  flex: 1;
+  min-width: 0;
+}
+.tile.on {
+  background: var(--g);
+  color: var(--on);
+}
+.tile.on .plate circle:first-child {
+  fill: var(--on);
+  fill-opacity: 0.18;
+}
+.tk svg {
+  display: block;
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 label small {
   font-weight: 500;
