@@ -26,7 +26,7 @@ A workout checklist for your phone. Plan your week, tick off exercises as you go
 
 **iPhone (Safari):** open the same address, tap **Share**, then **Add to Home Screen**. (The app is built and tested for Android Chrome; iPhone should work but hasn't been checked on a real device.)
 
-The app follows your phone's light or dark setting, and the status bar matches the app's background in both.
+The app follows your phone's light or dark setting by default, and the status bar matches the app's background in both. To pick one yourself, see **Theme** under [Edit plan](#edit-plan).
 
 ## How to use it
 
@@ -51,6 +51,7 @@ The bottom dock has three tabs: **Edit** (left), **Today** (centre) and **Stats*
 - **Move a workout to another day:** hold the dotted handle on the left of a card and drag it onto a rest day. The phone vibrates when you pick it up and when it lands.
 - **Edit** opens a day. Tap an exercise to change its name, muscle group or default number of sets, move it up or down, or delete it. **Add exercise** adds a new one. Exercises with no name are removed when you leave the day.
 - **Add workout** on a rest day starts a new workout for that day.
+- **Theme**, near the bottom of the page: **System** follows your phone's light or dark setting, **Light** and **Dark** stick to one. The choice is saved on this phone only (it isn't part of backups).
 - **Backup & restore** is the row at the bottom of the page (see [Where your data lives](#where-your-data-lives)).
 
 ### Stats
@@ -118,7 +119,7 @@ The app is plain HTML, CSS and JavaScript: no framework, no build step, no backe
 ```
 app/                      Everything the website serves (published as-is)
   index.html              Page shell: meta tags, the main area, toast, bottom dock
-  styles.css              All styles; light colours in :root, dark colours in a prefers-color-scheme block
+  styles.css              All styles; light colours in :root, dark colours in :root[data-theme='dark']
   app.js                  The whole app, in 10 numbered sections (see the comment at the top)
   sw.js                   Service worker: offline cache, VERSION and the FILES list
   manifest.webmanifest    Install name, icons and colours
@@ -163,7 +164,7 @@ python3 tests/run_all.py
 python3 tests/screenshots.py
 ```
 
-- `run_all.py` runs every test twice, against `app/` and against the standalone file. It covers the workout flow (begin, pause, resume, save, discard, delete), the progress strip, dragging days, the day editor, backup and restore, rest days, how many body-map shapes light up for each muscle, and the Stats page (this week's totals, goal rings and holding them to edit, the calendar and its year view, goals in backups).
+- `run_all.py` runs every test twice, against `app/` and against the standalone file. It covers the workout flow (begin, pause, resume, save, discard, delete), the progress strip, dragging days, the day editor, backup and restore, the theme picker, rest days, how many body-map shapes light up for each muscle, and the Stats page (this week's totals, goal rings and holding them to edit, the calendar and its year view, goals in backups).
 - `screenshots.py` saves phone-sized screenshots of every screen, dark and light, to `tests/shots/` (plus contact sheets `sheet-dark.png` and `sheet-light.png`). Look through them after any visual change.
 - The tests work on any day of the week; the test plan is placed relative to today.
 

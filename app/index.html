@@ -6,6 +6,16 @@
     <title>Lift Log</title>
     <meta name="theme-color" content="#eceef3" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#161a23" media="(prefers-color-scheme: dark)" />
+    <script>
+      // Pick the theme before the first paint (same rule as applyTheme() in app.js, which keeps it current).
+      try {
+        var t = localStorage.getItem('liftlog.theme');
+        document.documentElement.dataset.theme =
+          t === 'dark' || (t !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches)
+            ? 'dark'
+            : 'light';
+      } catch (e) {}
+    </script>
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="Lift Log" />
