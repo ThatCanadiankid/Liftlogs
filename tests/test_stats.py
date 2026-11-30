@@ -54,9 +54,19 @@ def run(url):
             chk('last Sunday is shaded for 18 sets', 'l2' in cell(last_sunday).get_attribute('class'))
         chk('month view first, year hidden', pg.locator('.hm.open').count() == 0 and pg.locator('.hm[aria-expanded=false]').count() == 1)
         pg.click('.hm'); pg.wait_for_timeout(450)
-        chk('tapping reveals the year: 12 mini months, this month marked', pg.locator('.hm.open').count() == 1
-            and pg.locator('.yr .mm').count() == 12 and pg.locator('.yr .mm.cur').count() == 1
-            and pg.locator('.yr .mm.cur .c.now').count() == 1)
+        ndays = (datetime.date(today.year, 12, 31) - datetime.date(today.year, 1, 1)).days + 1
+        yr = pg.evaluate('''()=>[...document.querySelectorAll('.yr .yg')].map(g=>({w:+g.style.getPropertyValue('--w'),
+            cells:g.querySelectorAll('.c').length,labels:[...g.querySelectorAll('.ml')].map(l=>l.textContent).filter(Boolean)}))''')
+        chk('tapping reveals the year as week columns in two bands, every day once, 12 month labels (%s)'
+            % [(b['w'], b['cells']) for b in yr], pg.locator('.hm.open').count() == 1 and len(yr) == 2
+            and sum(b['cells'] for b in yr) == ndays and sum(len(b['labels']) for b in yr) == 12
+            and abs(yr[0]['w'] - yr[1]['w']) <= 1 and pg.locator('.yr .c.now').count() == 1)
+        jan1 = pg.evaluate("[...document.querySelectorAll('.yr .yg')[0].children].findIndex(c=>c.classList.contains('c'))")
+        chk('Jan 1 sits in its weekday row (row %d of the first week)' % (jan1 - 8),
+            jan1 - 8 == 1 + datetime.date(today.year, 1, 1).weekday())
+        if last_sunday.year == today.year:
+            idx = (last_sunday - datetime.date(today.year, 1, 1)).days
+            chk('last Sunday is shaded in the year grid', 'l2' in pg.locator('.yr .c').nth(idx).get_attribute('class'))
         chk('year header counts this year\'s workouts', pg.inner_text('.hmh small') == '%d workouts this year' % sum(k.startswith(str(today.year)) for k in logs))
         pg.click('.hm'); pg.wait_for_timeout(450)
         chk('tapping again goes back to the month', pg.locator('.hm.open').count() == 0)
