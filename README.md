@@ -2,7 +2,7 @@
 
 A workout checklist for your phone. Plan your week, tick off exercises as you go, and watch the muscles you've trained light up on a front-and-back body map, colour-coded Push / Pull / Legs / Core. It works offline, installs like an app, and keeps your data on your phone.
 
-**Open it:** https://thatcanadiankid.github.io/Liftlogs/
+**Open it:** https://thatcanadiankid.github.io/Liftlogs/app/
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screens-dark.png" />
