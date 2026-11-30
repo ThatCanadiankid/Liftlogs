@@ -48,7 +48,7 @@ Test setup, done once: `pip install -r requirements-dev.txt` then `python3 -m pl
 ## How app.js works
 
 - **Rendering:** each view is an HTML string built by `home()`, `planView()`, `dayView()` or `stats()`, then put into `<main id="app">` by `render()`. `render()` destroys and recreates the body-map chart each time. During a live workout, `paint()` updates the map, the Push/Pull/Legs/Core strip and the progress text in place without a full re-render.
-- **Events:** one delegated `click` listener routes on `data-a` attributes (`nav, begin, resume, delsave, fin, tog, add, open, back, sel, up, down, del, addex, exp, imp, gstep, year, theme`). One `input` listener handles `data-f` fields (`s` = sets in a live workout; `name`, `muscle`, `sets` in the day editor). Dragging uses pointer events on `[data-drag]` handles.
+- **Events:** one delegated `click` listener routes on `data-a` attributes (`nav, begin, resume, delsave, fin, tog, add, open, back, sel, up, down, del, addex, exp, imp, gstep, year, theme, aux`). One `input` listener handles `data-f` fields (`s` = sets in a live workout; `name`, `muscle`, `sets` in the day editor). Dragging uses pointer events on `[data-drag]` handles.
 - **Dialogs:** `ask(title, msg, buttons, extra)`. A button with `c:` needs a second tap and shows that text on the first tap; Discard uses this. `extra` is optional HTML above the buttons (the goal stepper), and `ask` returns the overlay so a button's `f` can read inputs from it.
 - **Long press:** holding a `.ring` for 450 ms opens `goalDialog()`; moving more than 10px cancels (so the row still scrolls). The click that can follow the release is swallowed once (within 300 ms) so it can't hit the new dialog.
 - **Globals:** `S` (state), `view` (`home|edit|stats`), `editDay` (0-6 or null), `cur` (expanded exercise id), `dr` (drag state), `lp` (long-press state), `yearOpen` (heatmap shows the year), `chart`, `tone` (the map's colour function), `theme` (`system|light|dark`) and `VR` (paint values for the split regions, keyed by clone class).
@@ -60,18 +60,19 @@ Test setup, done once: `pip install -r requirements-dev.txt` then `python3 -m pl
 ```
 S = {
   pm: number,                      // plan-modified timestamp (was used for cloud-sync conflict resolution)
-  plan: { "0".."6": [ {id, name, muscle, sets} ] },          // 0 = Monday. Empty array = rest day
+  plan: { "0".."6": [ {id, name, muscle, aux?, sets} ] },    // 0 = Monday. Empty array = rest day
   active: null | { date:"YYYY-MM-DD", t:startMs, paused?:true,
-                   items:[ {id, name, muscle, sets, done} ] }, // the workout in progress
+                   items:[ {id, name, muscle, aux, sets, done} ] }, // the workout in progress
   logs: { "YYYY-MM-DD": { date, week:"YYYY-MM-DD" (that week's Monday), weekday:0-6,
-                          startedAt, finishedAt, exercises:[{name,muscle,sets,done}],
-                          setsByMuscle:{ Chest:8, ... } } },  // only finished (saved) workouts
+                          startedAt, finishedAt, exercises:[{name,muscle,aux,sets,done}],
+                          setsByMuscle:{ Chest:8, Triceps:1.5, ... } } },  // only finished (saved) workouts
   goals: { Chest: 12, ... }        // weekly set goal per muscle; missing = GOAL (10). Added with Stats
 }
 ```
 
 - A fresh install seeds a sample plan (Mon/Wed/Fri). `fixState()` runs on load and after import: it makes sure plan keys 0-6 exist and that `goals` is an object, so saves and backups from before Stats still load. `goal(m)` reads a goal with the default.
 - If `active.date` isn't today when the app loads, the workout is finished quietly: it's saved if anything was ticked, otherwise dropped.
+- **Auxiliary muscles** (requested 2026-11-30): `muscle` is the exercise's main muscle, and the optional `aux` array lists auxiliary muscles (never the main one; `auxOf(x)` reads it safely, so older data without `aux` works). `muscleSets(items)` gives the main muscle the full sets and each auxiliary muscle `AUX` (0.5) of them: the user's example is 3 sets of close-grip bench = 3 Chest, 1.5 Front Delt, 1.5 Triceps. `setsByMuscle` is saved that way, so it can hold halves. Counts of sets *done* (the "Saved for today" banner, the Stats summary line, the heatmap shading) use `logSets()`, which sums real sets from `exercises`, not `setsByMuscle`. The Push/Pull/Legs/Core strip and the plan mix bar count the main muscle only. The Today map lights auxiliary muscles too, at the same 50% weight.
 - `muscle` is one of the 18 names in `M`: Chest, Front Delt, Lateral Delt, Rear Delt, Biceps, Triceps, Forearms, Abs, Obliques, Traps, Upper Back, Lats, Lower Back, Glutes, Quads, Adductors, Hamstrings, Calves.
 - Stats reads `logs` by date key (`thisWeek()` compares `monday()` of each date), not the stored `week` field.
 
@@ -80,7 +81,7 @@ S = {
 **Navigation:** a floating pill dock at the bottom with Edit (pencil, left), Today (barbell, centre) and Stats (bars, right). The active tab gets a chalk-coloured capsule.
 
 **Today screen**
-- The heading is the weekday name with the date below. Then come the body map (front and back), the Push/Pull/Legs/Core progress strip (done sets out of planned, per group; only groups present that day appear), and the checklist. Each row has a sets number in a coloured ring on the left (editable during the workout), the name and muscle with a group-colour dot, and a round check button on the right that stamps in when ticked.
+- The heading is the weekday name with the date below. Then come the body map (front and back), the Push/Pull/Legs/Core progress strip (done sets out of planned, per group; only groups present that day appear), and the checklist. Each row has a sets number in a coloured ring on the left (editable during the workout), the name and main muscle with a group-colour dot (plus "+ auxiliary muscles" if any), and a round check button on the right that stamps in when ticked.
 - **Before starting:** the content is greyed out and locked, with a big "Begin workout" button. Tapping it opens a confirm dialog with Cancel and Begin.
 - **During a workout:** ticking exercises colours their muscles on the map in their group colour, and 4 or more sets in a region gives the stronger shade. The button becomes "Finish workout", which opens a dialog: Save, Pause, Discard (second tap: "Tap again to discard"), Cancel.
 - **Save:** writes `logs[today]` and shows the toast "Workout saved". The banner "Saved for today: N sets logged" appears with a Delete button. A saved workout can't be resumed. Delete (with confirm) removes today's log so a new workout can begin.
@@ -98,7 +99,7 @@ S = {
   - On pick-up, the card lifts and scales up with a deeper shadow, and its slot becomes a dashed empty placeholder.
   - While dragging, the card tilts with horizontal movement, rest days pulse softly, and the hovered rest day gets a solid outline and a glow. On Android, it vibrates on pick-up, on hover and on drop.
   - On drop, the card slides into its new slot and settles flat, the target day plays a bounce with a ring flash, and the toast "Moved to Tuesday" (or whichever day) appears. Dropping on nothing glides the card back.
-- **Day editor:** opened with Edit or Add workout. There's a back link to all days, and the exercises are listed with numbered discs in their group colour. Tapping one expands it to Name, Muscle group (a select grouped into Push, Pull, Legs and Core), Default sets, and Up / Down / Delete. "Add exercise" adds a new one and focuses its name. Exercises with an empty name are removed when you leave the day.
+- **Day editor:** opened with Edit or Add workout. There's a back link to all days, and the exercises are listed with numbered discs in their group colour; collapsed rows read "Chest + Front Delt, Triceps, 4 sets". Tapping one expands it to Name, Main muscle (a select grouped into Push, Pull, Legs and Core), Auxiliary muscles (toggle chips for the other 17 muscles in group order, "count as half a set"), Default sets, and Up / Down / Delete. Picking an auxiliary muscle as the main one removes it from the auxiliary list. "Add exercise" adds a new one and focuses its name. Exercises with an empty name are removed when you leave the day.
 - **Backup & restore:** a collapsible row at the bottom of Edit plan. Export uses the Web Share sheet if available, otherwise downloads `lift-log-backup-YYYY-MM-DD.json`. Import asks for confirmation, then replaces all data. The user once asked for this to be "more discreet". The redesign then made it so faint they thought it was gone, so it's now a clear but quiet full-width row. Keep it findable.
 
 **Stats** (requested 2026-11-30): this week means Monday to Sunday of the current week, and only saved logs count (an active or paused workout doesn't).
@@ -175,6 +176,7 @@ python3 tests/test_flows.py              # begin/pause/resume/discard/save/delet
                                          # drag, day editor, backup export/import, stats, rest day
 python3 tests/test_stats.py              # this week's totals, goal rings, hold to edit a goal, heatmap and year,
                                          # goals in backups and in data saved before goals existed
+python3 tests/test_aux.py                # auxiliary muscles: editor chips, Today row and map, half sets in logs and Stats
 python3 tests/screenshots.py             # dark+light phone screenshots of every screen + contact sheets
 ```
 
@@ -218,6 +220,7 @@ This is an earlier variant of the same app, published as a claude.ai artifact. I
 9. **GitHub Pages:** hosting moved from Caddy to GitHub Pages (first through an Actions workflow, then, by the user's choice, straight from the `main` branch with the app under `/app/`). A cleanup pass merged the three split functions into the `SPLITS` table, removed the artifact variant's cloud-sync leftovers and tidied the CSS with no visual change. `sw.js` now skips the HTTP cache when installing.
 10. **Stats page:** the body map of this week's sets in one colour, the goal rings with hold-to-edit goals (new `goals` field), and the month heatmap that expands to the year. `regionState()` now builds the map state for both Today and Stats.
 11. **Theme picker:** System / Light / Dark on Edit plan; the app previously only followed the phone.
+12. **Auxiliary muscles:** an exercise can list auxiliary muscles besides its main one; they count as half its sets in stats.
 
 ## Ideas the user may ask for next (not built)
 

@@ -6,7 +6,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from playwright.sync_api import sync_playwright
 from helpers import APP, PHONE, SHOTS, begin, ex, history, plan_with, seed, serve, today_dow
 
-PLAN = plan_with([ex(1, 'Bench Press', 'Chest', 4), ex(2, 'Overhead Press', 'Front Delt', 3), ex(3, 'Pull-Up', 'Lats', 4),
+PLAN = plan_with([dict(ex(1, 'Bench Press', 'Chest', 4), aux=['Front Delt', 'Triceps']), ex(2, 'Overhead Press', 'Front Delt', 3),
+                  dict(ex(3, 'Pull-Up', 'Lats', 4), aux=['Biceps', 'Rear Delt']),
                   ex(4, 'Barbell Curl', 'Biceps', 3), ex(5, 'Back Squat', 'Quads', 4), ex(6, 'Cable Crunch', 'Abs', 3)],
                  {2: [ex(7, 'Barbell Row', 'Upper Back', 4), ex(8, 'Face Pull', 'Rear Delt', 3), ex(9, 'Hammer Curl', 'Biceps', 3)],
                   4: [ex(10, 'Romanian Deadlift', 'Hamstrings', 3), ex(11, 'Hip Thrust', 'Glutes', 3), ex(12, 'Calf Raise', 'Calves', 4)],

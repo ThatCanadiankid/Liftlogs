@@ -309,6 +309,13 @@ ul {
   font-size: 13px;
   margin-top: 2px;
 }
+.nm small .aux {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  opacity: 0.8;
+}
 .nm small::before,
 .ex .mid small::before {
   content: '';
@@ -1105,6 +1112,47 @@ select.f {
   background-position: right 12px center;
   background-size: 20px;
   padding-right: 40px;
+}
+label small {
+  font-weight: 500;
+  margin-left: 4px;
+}
+/* auxiliary-muscle chips in the day editor */
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1.5px solid var(--line);
+  border-radius: 99px;
+  padding: 7px 11px;
+  background: none;
+  color: var(--mut);
+  font:
+    600 13px 'Archivo',
+    system-ui,
+    sans-serif;
+  transition:
+    background 0.15s,
+    border-color 0.15s,
+    color 0.15s;
+}
+.chip::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--g);
+  flex: none;
+}
+.chip.on {
+  color: var(--ink);
+  border-color: var(--g);
+  background: color-mix(in srgb, var(--g) 16%, var(--s1));
 }
 .ctl {
   display: flex;

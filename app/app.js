@@ -58,6 +58,20 @@ const GRP = {
   Obliques: 3
 };
 const gi = m => (GRP[m] == null ? 0 : GRP[m]);
+const MG = GN.flatMap((_, g) => M.filter(m => gi(m) === g)); // muscles in Push/Pull/Legs/Core order
+/* An exercise has one main `muscle` and optional auxiliary muscles in `aux`. For stats and the body map, an
+   auxiliary muscle gets AUX of the sets (3 sets of close-grip bench = 3 Chest, 1.5 Front Delt, 1.5 Triceps). */
+const AUX = 0.5;
+const auxOf = x => (Array.isArray(x.aux) ? x.aux.filter(m => m !== x.muscle && M.includes(m)) : []);
+function muscleSets(items) {
+  const t = {};
+  items.forEach(x => {
+    t[x.muscle] = (t[x.muscle] || 0) + x.sets;
+    auxOf(x).forEach(m => (t[m] = (t[m] || 0) + x.sets * AUX));
+  });
+  return t;
+}
+const num = n => Math.round(n * 10) / 10; // 1.5 stays 1.5, 3 stays 3
 const enc = (g, s) => 1 + g * 2 + (s >= 4 ? 1 : 0);
 const tint = (el, m) => {
   if (!el) return;
@@ -234,11 +248,7 @@ function regionState(t, code) {
 }
 /* Today: the ticked exercises, coloured by group (enc/heat). */
 function bodyState() {
-  const t = {};
-  if (S.active)
-    S.active.items.forEach(x => {
-      if (x.done) t[x.muscle] = (t[x.muscle] || 0) + x.sets;
-    });
+  const t = muscleSets(S.active ? S.active.items.filter(x => x.done) : []);
   for (const m in t) t[m] = Math.max(1, t[m]);
   return regionState(t, (m, s) => enc(gi(m), s));
 }
@@ -337,8 +347,17 @@ const rest = n => {
   return `<div class="restbox">${SLEEP}<h2>${r[0]}</h2><p class="sub">${r[1]}</p></div>`;
 };
 const CK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+const auxLine = x => {
+  const a = auxOf(x);
+  return a.length ? `<span class="aux">+ ${a.map(e).join(', ')}</span>` : '';
+};
+// Sets actually done in a saved workout (auxiliary muscles don't add to this).
+const logSets = l =>
+  l.exercises
+    ? l.exercises.reduce((a, x) => a + (x.done ? +x.sets || 0 : 0), 0)
+    : Object.values(l.setsByMuscle || {}).reduce((a, b) => a + (+b || 0), 0);
 const row = x =>
-  `<li class="row${x.done ? ' done' : ''}" data-id="${x.id || ''}" ${gs(x.muscle)}><input class="sets" type="number" inputmode="numeric" min="0" max="99" value="${x.sets}" data-f="s" aria-label="Sets for ${e(x.name)}"><div class="nm" data-a="tog"><b>${e(x.name)}</b><small>${e(x.muscle)}</small></div><button class="chk" data-a="tog" aria-label="Mark done">${CK}</button></li>`;
+  `<li class="row${x.done ? ' done' : ''}" data-id="${x.id || ''}" ${gs(x.muscle)}><input class="sets" type="number" inputmode="numeric" min="0" max="99" value="${x.sets}" data-f="s" aria-label="Sets for ${e(x.name)}"><div class="nm" data-a="tog"><b>${e(x.name)}</b><small>${e(x.muscle)}${auxLine(x)}</small></div><button class="chk" data-a="tog" aria-label="Mark done">${CK}</button></li>`;
 function lgData(items) {
   const d = [0, 0, 0, 0],
     t = [0, 0, 0, 0];
@@ -385,7 +404,7 @@ function home() {
       A && A.paused
         ? '<div class="ban paused">Workout paused. Your progress is kept.</div>'
         : L && !A
-          ? `<div class="ban bs"><span>Saved for today: ${Object.values(L.setsByMuscle || {}).reduce((a, b) => a + b, 0)} sets logged</span><button class="btn dng" data-a="delsave">Delete</button></div>`
+          ? `<div class="ban bs"><span>Saved for today: ${logSets(L)} sets logged</span><button class="btn dng" data-a="delsave">Delete</button></div>`
           : '';
   const sm = `${items.length} exercises, ${items.reduce((a, x) => a + (+x.sets || 0), 0)} sets`;
   return (
@@ -417,7 +436,14 @@ function paint() {
 /* ---------- 5. Workout actions ---------- */
 function begin() {
   const n = new Date(),
-    items = S.plan[dow(n)].map(({ id, name, muscle, sets }) => ({ id, name, muscle, sets, done: false }));
+    items = S.plan[dow(n)].map(x => ({
+      id: x.id,
+      name: x.name,
+      muscle: x.muscle,
+      aux: auxOf(x),
+      sets: x.sets,
+      done: false
+    }));
   S.active = { date: key(n), t: Date.now(), items };
   save();
   render();
@@ -443,14 +469,20 @@ function finish(quiet) {
   if (done.length) {
     const d = new Date(A.date + 'T12:00:00'),
       by = {};
-    done.forEach(x => (by[x.muscle] = (by[x.muscle] || 0) + x.sets));
+    Object.assign(by, muscleSets(done));
     S.logs[A.date] = {
       date: A.date,
       week: key(monday(d)),
       weekday: dow(d),
       startedAt: A.t,
       finishedAt: Date.now(),
-      exercises: A.items.map(({ name, muscle, sets, done }) => ({ name, muscle, sets, done })),
+      exercises: A.items.map(x => ({
+        name: x.name,
+        muscle: x.muscle,
+        aux: auxOf(x),
+        sets: x.sets,
+        done: x.done
+      })),
       setsByMuscle: by
     };
     if (!quiet) toast('Workout saved');
@@ -603,6 +635,13 @@ function planView() {
     BK
   );
 }
+const chips = x =>
+  `<div class="chips">${MG.filter(m => m !== x.muscle)
+    .map(m => {
+      const on = auxOf(x).includes(m);
+      return `<button class="chip${on ? ' on' : ''}" data-a="aux" data-m="${m}" ${gs(m)} aria-pressed="${on}">${m}</button>`;
+    })
+    .join('')}</div>`;
 function dayView() {
   const l = S.plan[editDay];
   return (
@@ -612,10 +651,11 @@ function dayView() {
         x.id === cur
           ? `<div class="ex sel" data-id="${x.id}" ${gs(x.muscle)}><div class="top" data-a="sel"><span class="ord">${i + 1}</span><b>Exercise ${i + 1}</b></div>
  <label>Name</label><input class="f" data-f="name" value="${e(x.name)}" placeholder="e.g. Incline Dumbbell Press" autocomplete="off">
- <label>Muscle group</label><select class="f" data-f="muscle">${mopts(x.muscle)}</select>
+ <label>Main muscle</label><select class="f" data-f="muscle">${mopts(x.muscle)}</select>
+ <label>Auxiliary muscles <small>count as half a set</small></label>${chips(x)}
  <label>Default sets</label><input class="f" data-f="sets" type="number" inputmode="numeric" min="0" max="99" value="${x.sets}">
  <div class="ctl"><button class="btn alt ico" data-a="up"${i ? '' : ' disabled'}>${I.up}Up</button><button class="btn alt ico" data-a="down"${i < l.length - 1 ? '' : ' disabled'}>${I.down}Down</button><button class="btn dng" data-a="del">Delete</button></div></div>`
-          : `<div class="ex" data-a="sel" data-id="${x.id}" ${gs(x.muscle)}><span class="ord">${i + 1}</span><div class="mid"><b>${e(x.name) || 'Untitled'}</b><small>${e(x.muscle)}, ${x.sets} sets</small></div></div>`
+          : `<div class="ex" data-a="sel" data-id="${x.id}" ${gs(x.muscle)}><span class="ord">${i + 1}</span><div class="mid"><b>${e(x.name) || 'Untitled'}</b><small>${e(x.muscle)}${auxOf(x).length ? ' + ' + auxOf(x).join(', ') : ''}, ${x.sets} sets</small></div></div>`
       )
       .join('') +
     `<button class="btn wide ico" data-a="addex">${I.plus}Add exercise</button>`
@@ -635,12 +675,12 @@ function weekSets() {
   });
   return t;
 }
-const daySets = k =>
-  S.logs[k] ? Object.values(S.logs[k].setsByMuscle || {}).reduce((a, b) => a + (+b || 0), 0) : 0;
+const daySets = k => (S.logs[k] ? logSets(S.logs[k]) : 0);
 const n2 = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 
 /* A muscle as a ring that fills towards its weekly goal, with a tick badge once the goal is met. */
 function ring(m, s) {
+  s = num(s);
   const g = goal(m),
     p = Math.min(100, (100 * s) / g),
     hit = s >= g;
@@ -716,15 +756,11 @@ function stats() {
     mon = monday(n),
     sun = new Date(mon),
     wk = weekSets(),
-    total = Object.values(wk).reduce((a, b) => a + b, 0),
+    total = thisWeek().reduce((a, k) => a + logSets(S.logs[k]), 0),
     w = thisWeek().length,
     md = d => d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
   sun.setDate(mon.getDate() + 6);
-  const rings = GN.map((_, g) =>
-    M.filter(m => gi(m) === g)
-      .map(m => ring(m, wk[m] || 0))
-      .join('')
-  ).join('');
+  const rings = MG.map(m => ring(m, wk[m] || 0)).join('');
   return `<div class="hd"><h1>Stats</h1><p class="sub">This week, ${md(mon)} to ${md(sun)}</p></div>
 <div class="stage"><div id="bm" class="bm"></div><div class="pr">${total ? `${n2(total, 'set')} in ${n2(w, 'workout')}` : 'No workouts saved this week yet'}</div></div>
 <div class="sh"><h2>Sets per muscle</h2><small>Hold one to set a goal</small></div><div class="rings">${rings}</div>
@@ -837,6 +873,16 @@ document.addEventListener('click', ev => {
     editDay = null;
     cur = null;
     render();
+  } else if (a === 'aux') {
+    const x = S.plan[editDay].find(x => x.id === cur);
+    if (!x) return;
+    const m = t.dataset.m,
+      on = !auxOf(x).includes(m);
+    x.aux = on ? MG.filter(k => k === m || auxOf(x).includes(k)) : auxOf(x).filter(k => k !== m);
+    if (!x.aux.length) delete x.aux;
+    t.classList.toggle('on', on);
+    t.setAttribute('aria-pressed', on);
+    savePlan();
   } else if (a === 'sel') {
     cur = cur === id ? null : id;
     render();
@@ -893,7 +939,10 @@ document.addEventListener('input', ev => {
     if (f === 'name') x.name = v;
     else if (f === 'muscle') {
       x.muscle = v;
-      tint(ev.target.closest('.ex'), v);
+      x.aux = auxOf(x); // the new main muscle can't also be auxiliary
+      const card = ev.target.closest('.ex');
+      tint(card, v);
+      card.querySelector('.chips').outerHTML = chips(x);
     } else x.sets = n;
     savePlan();
   }
