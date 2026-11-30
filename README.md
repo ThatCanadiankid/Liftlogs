@@ -29,16 +29,6 @@ A workout checklist for your phone. Plan your week, tick off exercises as you go
 
 The app follows your phone's light or dark setting, and the status bar matches the app's background in both.
 
-## Moving over from the old server
-
-The app used to be self-hosted with Caddy. Browsers keep each website's data separate, so the GitHub Pages copy starts out empty, even on the same phone. To bring your plan and workout history across, do this once:
-
-1. Open the **old** app (the Caddy address) and go to **Edit → Backup & restore → Export**. Save or share the `lift-log-backup-YYYY-MM-DD.json` file somewhere on the phone.
-2. Open the **new** app (the GitHub Pages address) and go to **Edit → Backup & restore → Import**. Pick the file and confirm.
-3. Check that your plan and history are there, then remove the old app's icon from the home screen so you don't log workouts in the wrong one.
-
-Import replaces everything in the new app, so do it before you log anything there.
-
 ## How to use it
 
 The bottom dock has three tabs: **Edit** (left), **Today** (centre) and **Stats** (right).
