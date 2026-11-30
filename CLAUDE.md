@@ -150,12 +150,15 @@ The map uses `BodyChart` from `@emmorts/body-muscles` 2.1.1, created in `mount()
   - Calves = the gastrocnemius regions + `calves-soleus` + `tibialis-anterior` + `knee` (the two thin slivers beside each kneecap).
   - Triceps = `triceps-long` + `triceps-lateral` + `@ts` (the thin outer arm sliver in the front view) + `elbow`.
   - Lower Back = `lower-back-erectors` + `lower-back-ql` + `spine`.
-  - Obliques = `obliques` + `serratus-anterior`.
+  - Abs = `abs-lower` (the lower strips) + `@ua` + `@ma` (the top and middle rows of ab blocks, split out of other regions; see below).
+  - Obliques = `abs-upper` (really the big lower side piece) + the side pieces left in `serratus-anterior` and `obliques` after the split. Settled from the user's annotated screenshots on 2026-11-30: Abs is the whole centre column, Obliques the strip down each side from under the chest to the waist. Before that, Obliques lit the upper ab blocks and Abs lit the lower abs plus the lower side pieces.
   - Not used anywhere: `nape`, `head`, hands, feet and similar.
-- **Split regions:** some library regions are one SVG path made of several shapes that belong to different muscles. The `SPLITS` table lists them, and `splitRegions()` (called from `mount()`) splits each `<region>-left/-right` path at runtime: it splits the library's path on `/(?=M\s)/`, finds the rendered path whose `d` equals it (skipping silhouette copies), keeps the other shapes on it, and inserts a clone after it holding shape number `take` with class `cls`:
+- **Split regions:** some library regions are one SVG path made of several shapes that belong to different muscles. The `SPLITS` table lists them, and `splitRegions()` (called from `mount()`) splits each `<region>-left/-right` path at runtime: it splits the library's path on `/(?=M\s)/`, finds the rendered path whose `d` equals it (skipping silhouette copies), keeps the other shapes on it, and inserts a clone after it holding the shapes numbered in `take` with class `cls`:
   - `shoulder-side` (2 shapes): the outer one stays Lateral Delt; the inner clone `.fd` becomes Front Delt (`@fd`).
   - `knee` (3 shapes): the kneecap triangle clone `.kp` becomes part of Quads (`@kp`); the two side slivers stay `knee`, which counts as Calves.
   - `biceps` (3 shapes): the thin outer sliver clone `.ts` becomes part of Triceps (`@ts`); the other two stay Biceps.
+  - `serratus-anterior` (4 shapes): shape 0, the top pair of ab blocks, clone `.ua` becomes part of Abs (`@ua`); shapes 1-3, the upper side pieces, stay and count as Obliques.
+  - `obliques` (3 shapes): shapes 0 and 1, the middle two rows of ab blocks, clone `.ma` becomes part of Abs (`@ma`); shape 2, a side piece, stays and counts as Obliques.
   - `bodyState()` totals the `@` regions like any other region and stores their colour codes in `VR`. `paintSplits()` paints the clones from `VR`. It has to set the "selected" stroke and filter itself, because the library doesn't manage the clones.
   - **Recipe for a new split:** render the region's shapes one at a time to see which is which, add a row to `SPLITS`, put `'@<cls>'` in the right `RG` entry, then update `test_splits.py` and `EXPECTED` in `test_muscle_counts.py`.
 - **Library quirks:**
@@ -171,7 +174,7 @@ The map uses `BodyChart` from `@emmorts/body-muscles` 2.1.1, created in `mount()
 ```
 python3 tests/run_all.py                 # every test, against app/ and against the single-file standalone build
 python3 tests/test_muscle_counts.py      # lit shapes per muscle (add --shots to save each map to tests/shots/)
-python3 tests/test_splits.py             # Front/Lateral Delt, kneecap and triceps-sliver splits
+python3 tests/test_splits.py             # Front/Lateral Delt, kneecap, triceps-sliver and ab-block splits
 python3 tests/test_flows.py              # begin/pause/resume/discard/save/delete-save, legend, stale workout,
                                          # drag, day editor, backup export/import, stats, rest day
 python3 tests/test_stats.py              # this week's totals, goal rings, hold to edit a goal, heatmap and year,
@@ -222,6 +225,7 @@ This is an earlier variant of the same app, published as a claude.ai artifact. I
 11. **Theme picker:** System / Light / Dark on Edit plan; the app previously only followed the phone.
 12. **Auxiliary muscles:** an exercise can list auxiliary muscles besides its main one; they count as half its sets in stats.
 13. **Muted auxiliary muscles and the main-muscle picker:** on Today, auxiliary muscles light in a muted shade and switch to full colour if they're also a ticked main muscle. The main-muscle dropdown became a large button that opens a sheet of tiles. (A version where auxiliary muscles didn't light at all was tried and undone at the user's request.)
+14. **Abs and Obliques remapped** from the user's annotated screenshots: the ab blocks are split out of `serratus-anterior` and `obliques` (`SPLITS` now takes several shapes per region).
 
 ## Ideas the user may ask for next (not built)
 

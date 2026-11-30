@@ -189,8 +189,8 @@ const RG = {
   Biceps: ['biceps'],
   Triceps: ['triceps-long', 'triceps-lateral', '@ts', 'elbow'],
   Forearms: ['forearm', 'forearm-flexors', 'forearm-extensors'],
-  Abs: ['abs-upper', 'abs-lower'],
-  Obliques: ['obliques', 'serratus-anterior'],
+  Abs: ['abs-lower', '@ua', '@ma'],
+  Obliques: ['abs-upper', 'serratus-anterior', 'obliques'],
   Traps: ['traps-upper', 'shoulder-front'],
   'Upper Back': ['traps-mid', 'traps-lower'],
   Lats: ['lats-mid', 'lats-lower'],
@@ -203,12 +203,17 @@ const RG = {
 };
 const CENTRAL = ['spine', 'nape'];
 /* Some library regions are one SVG path holding shapes that belong to different muscles. Each entry splits
-   the '<region>-left' and '-right' paths into `n` shapes: shape number `take` moves to a clone with class
-   `cls`, painted by paintSplits() as the virtual region '@<cls>'; the rest stay with the library. */
+   the '<region>-left' and '-right' paths into `n` shapes: the shapes numbered in `take` move to a clone with
+   class `cls`, painted by paintSplits() as the virtual region '@<cls>'; the rest stay with the library. */
 const SPLITS = [
-  { region: 'shoulder-side', n: 2, take: 1, cls: 'fd' }, // inner cap = Front Delt; outer stays Lateral Delt
-  { region: 'knee', n: 3, take: 0, cls: 'kp' }, // kneecap = Quads; the side slivers stay knee (Calves)
-  { region: 'biceps', n: 3, take: 2, cls: 'ts' } // thin outer sliver = Triceps; the rest stays Biceps
+  { region: 'shoulder-side', n: 2, take: [1], cls: 'fd' }, // inner cap = Front Delt; outer stays Lateral Delt
+  { region: 'knee', n: 3, take: [0], cls: 'kp' }, // kneecap = Quads; the side slivers stay knee (Calves)
+  { region: 'biceps', n: 3, take: [2], cls: 'ts' }, // thin outer sliver = Triceps; the rest stays Biceps
+  // The library's torso names are mixed up. serratus-anterior is the top pair of ab blocks (shape 0) plus three
+  // side pieces; obliques is the middle two rows of ab blocks (shapes 0, 1) plus one side piece. The ab blocks
+  // become Abs; the side pieces stay and count as Obliques, with abs-upper (really the big lower side piece).
+  { region: 'serratus-anterior', n: 4, take: [0], cls: 'ua' }, // top ab blocks = Abs
+  { region: 'obliques', n: 3, take: [0, 1], cls: 'ma' } // middle ab blocks = Abs
 ];
 let chart = null,
   VR = {}, // paint value per split class, e.g. { fd: { i: 2, on: true } }, set by regionState()
@@ -337,8 +342,8 @@ function splitRegions() {
       const o = paths.find(p => (p.getAttribute('d') || '').trim() === full);
       if (!o) return;
       const c = o.cloneNode(false);
-      o.setAttribute('d', parts.filter((_, i) => i !== take).join(' '));
-      c.setAttribute('d', parts[take]);
+      o.setAttribute('d', parts.filter((_, i) => !take.includes(i)).join(' '));
+      c.setAttribute('d', take.map(i => parts[i]).join(' '));
       c.classList.add(cls);
       o.after(c);
     })
