@@ -621,22 +621,56 @@ function ring(m, s) {
   return `<button class="ring${hit ? ' hit' : ''}" data-m="${m}" ${gs(m)} aria-label="${m}: ${s} of ${g} sets this week. Hold to change the goal."><span class="rc"><svg viewBox="0 0 64 64" aria-hidden="true"><circle class="tr" cx="32" cy="32" r="28"/>${p > 0 ? `<circle class="pg" cx="32" cy="32" r="28" pathLength="100" stroke-dasharray="${p.toFixed(1)} 100"/>` : ''}</svg><span class="rv"><b>${s}</b><small>/${g}</small></span>${hit ? `<i class="badge">${CK}</i>` : ''}</span><span class="rn">${m}</span></button>`;
 }
 
-/* Heatmap: one calendar month, shaded by the sets logged each day. Mini months (no numbers) make up the year. */
+/* Heatmap: one calendar month, shaded by the sets logged each day. The year view (yearGrid) is one continuous
+   GitHub-style grid: a column per week, Monday at the top. */
 const shade = s => (s > 0 ? Math.min(4, 1 + Math.floor(s / 10)) : 0); // under 10, 10-19, 20-29, 30+ sets
-function cal(y, mo, mini) {
+function cal(y, mo) {
   const first = new Date(y, mo, 1),
     days = new Date(y, mo + 1, 0).getDate(),
     now = new Date(),
     today = key(now);
-  let h = mini ? '' : ['M', 'T', 'W', 'T', 'F', 'S', 'S'].map(c => `<span class="wd">${c}</span>`).join('');
+  let h = ['M', 'T', 'W', 'T', 'F', 'S', 'S'].map(c => `<span class="wd">${c}</span>`).join('');
   for (let i = 0; i < dow(first); i++) h += '<span></span>';
   for (let d = 1; d <= days; d++) {
     const dt = new Date(y, mo, d),
       k = key(dt),
       s = daySets(k);
-    h += `<span class="c l${shade(s)}${k === today ? ' now' : dt > now ? ' fut' : ''}"${s ? ` title="${n2(s, 'set')}"` : ''}>${mini ? '' : d}</span>`;
+    h += `<span class="c l${shade(s)}${k === today ? ' now' : dt > now ? ' fut' : ''}"${s ? ` title="${n2(s, 'set')}"` : ''}>${d}</span>`;
   }
-  return `<div class="cal${mini ? ' mini' : ''}">${h}</div>`;
+  return `<div class="cal">${h}</div>`;
+}
+/* The year's weeks are too many for one row on a phone, so they're cut into two bands of consecutive weeks
+   (not by month). Each column starts with a month label if the 1st of a month falls in that week. */
+function yearGrid(y) {
+  const start = monday(new Date(y, 0, 1)),
+    now = new Date(),
+    today = key(now),
+    weeks = Math.ceil((Math.round((new Date(y, 11, 31) - start) / 864e5) + 1) / 7),
+    half = Math.ceil(weeks / 2),
+    at = (w, i) => new Date(start.getFullYear(), start.getMonth(), start.getDate() + w * 7 + i);
+  const band = (w0, w1) => {
+    let h = ['', 'M', '', 'W', '', 'F', '', ''].map(c => `<span class="wl">${c}</span>`).join('');
+    for (let w = w0; w < w1; w++) {
+      let lab = '';
+      for (let i = 0; i < 7; i++) {
+        const d = at(w, i);
+        if (d.getFullYear() === y && d.getDate() === 1)
+          lab = d.toLocaleDateString(undefined, { month: 'short' });
+      }
+      h += `<span class="ml">${lab}</span>`;
+      for (let i = 0; i < 7; i++) {
+        const d = at(w, i),
+          k = key(d),
+          s = daySets(k);
+        h +=
+          d.getFullYear() !== y
+            ? '<span></span>'
+            : `<span class="c l${shade(s)}${k === today ? ' now' : d > now ? ' fut' : ''}"${s ? ` title="${n2(s, 'set')}"` : ''}></span>`;
+      }
+    }
+    return `<div class="yg" style="--w:${w1 - w0}">${h}</div>`;
+  };
+  return band(0, half) + band(half, weeks);
 }
 let yearOpen = false;
 function heatmap() {
@@ -645,15 +679,10 @@ function heatmap() {
     mo = n.getMonth(),
     ym = key(n).slice(0, 7),
     inM = Object.keys(S.logs).filter(k => k.startsWith(ym)).length,
-    inY = Object.keys(S.logs).filter(k => k.startsWith(y + '-')).length,
-    mname = i => new Date(y, i, 1).toLocaleDateString(undefined, { month: 'short' });
-  const yr = Array.from(
-    { length: 12 },
-    (_, i) => `<div class="mm${i === mo ? ' cur' : ''}"><small>${mname(i)}</small>${cal(y, i, true)}</div>`
-  ).join('');
+    inY = Object.keys(S.logs).filter(k => k.startsWith(y + '-')).length;
   return `<div class="hm${yearOpen ? ' open' : ''}" data-a="year" role="button" tabindex="0" aria-expanded="${yearOpen}" aria-label="Workouts calendar. Tap to show the ${yearOpen ? 'month' : 'whole year'}.">
 <div class="hmh"><div><h2><span class="vm">${n.toLocaleDateString(undefined, { month: 'long' })}</span><span class="vy">${y}</span></h2><small><span class="vm">${n2(inM, 'workout')} this month</span><span class="vy">${n2(inY, 'workout')} this year</span></small></div><svg class="cv" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></div>
-<div class="fold vm"><div>${cal(y, mo, false)}</div></div><div class="fold vy"><div><div class="yr">${yr}</div></div></div>
+<div class="fold vm"><div>${cal(y, mo)}</div></div><div class="fold vy"><div><div class="yr">${yearGrid(y)}</div></div></div>
 <div class="key"><small>Fewer sets</small>${[0, 1, 2, 3, 4].map(l => `<span class="c l${l}"></span>`).join('')}<small>More</small></div></div>`;
 }
 function stats() {

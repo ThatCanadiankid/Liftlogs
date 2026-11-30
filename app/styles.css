@@ -811,25 +811,31 @@ body:has(.cta)::after {
 }
 .yr {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 14px 12px;
+  gap: 14px;
   margin-top: 14px;
 }
-.mm small {
-  font-size: 12px;
-  font-weight: 600;
-}
-.mm.cur small {
-  color: var(--ink);
-}
-.cal.mini {
+/* one band of the year: a weekday-label column, then one column per week (label row + Monday to Sunday) */
+.yg {
+  display: grid;
+  grid-template-columns: 12px repeat(var(--w), minmax(0, 1fr));
+  grid-template-rows: 14px repeat(7, auto);
+  grid-auto-flow: column;
   gap: 2px;
-  margin-top: 4px;
 }
-.cal.mini .c {
-  border-radius: 3px;
+.yg .wl,
+.yg .ml {
+  min-width: 0;
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1;
+  color: var(--mut);
+  white-space: nowrap;
+  align-self: center;
 }
-.cal.mini .c.now {
+.yg .c {
+  border-radius: 2.5px;
+}
+.yg .c.now {
   box-shadow: 0 0 0 1.5px var(--ink);
 }
 .key {
