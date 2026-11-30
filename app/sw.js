@@ -17,7 +17,9 @@ self.addEventListener('install', e =>
   e.waitUntil(
     caches
       .open(VERSION)
-      .then(c => c.addAll(FILES))
+      // cache: 'reload' skips the browser's HTTP cache (GitHub Pages lets it keep files for 10 minutes),
+      // so a new version never stores stale copies of the old files.
+      .then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' }))))
       .then(() => self.skipWaiting())
   )
 );
