@@ -32,5 +32,5 @@ def run(url, shots=False):
 
 
 if __name__ == '__main__':
-    import os; os.makedirs(SHOTS, exist_ok=True)
+    os.makedirs(SHOTS, exist_ok=True)
     with serve(APP) as url: sys.exit(0 if run(url, shots='--shots' in sys.argv) else 1)

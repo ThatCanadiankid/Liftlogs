@@ -31,7 +31,8 @@ tools/make_icons.py       Regenerates the three PNG icons (Pillow)
 tests/                    Playwright (Python) tests and the screenshot tool. See "Testing"
 reference/claude-artifact-version.html   Older variant published as a claude.ai artifact. Not maintained, see below
 dist/                     Build output (git-ignored)
-.prettierrc.json          Formatting used for app/ (npx prettier --write app/)
+.github/workflows/pages.yml  Publishes app/ to GitHub Pages (see "Release and deploy")
+.prettierrc.json          Formatting used for app/ (npx prettier --write app/). .prettierignore keeps vendor/ out
 ```
 
 ## Running locally
@@ -49,8 +50,8 @@ Test setup, done once: `pip install -r requirements-dev.txt` then `python3 -m pl
 - **Rendering:** each view is an HTML string built by `home()`, `planView()`, `dayView()` or `stats()`, then put into `<main id="app">` by `render()`. `render()` destroys and recreates the body-map chart each time. During a live workout, `paint()` updates the map, the Push/Pull/Legs/Core strip and the progress text in place without a full re-render.
 - **Events:** one delegated `click` listener routes on `data-a` attributes (`nav, begin, resume, delsave, fin, tog, add, open, back, sel, up, down, del, addex, exp, imp`). One `input` listener handles `data-f` fields (`s` = sets in a live workout; `name`, `muscle`, `sets` in the day editor). Dragging uses pointer events on `[data-drag]` handles.
 - **Dialogs:** `ask(title, msg, buttons)`. A button with `c:` needs a second tap and shows that text on the first tap; Discard uses this.
-- **Globals:** `S` (state), `view` (`home|edit|stats`), `editDay` (0-6 or null), `cur` (expanded exercise id), `dr` (drag state), `chart`, and `FD/KP/TS` (paint values for the split regions).
-- **Leftover:** `col`, and the `col.doc(...)` calls in `sync()`, `delSave()` and `discard()`, come from the claude.ai artifact variant's cloud sync. In this app `col` is always null, so `sync()` just saves locally. You can remove it, but it does no harm.
+- **Globals:** `S` (state), `view` (`home|edit|stats`), `editDay` (0-6 or null), `cur` (expanded exercise id), `dr` (drag state), `chart`, and `VR` (paint values for the split regions, keyed by clone class).
+- **Saving:** `save()` writes `S` to localStorage. `savePlan()` also stamps `S.pm`; call it after any plan edit. (The artifact variant's cloud-sync code, `col` and `sync()`, was removed from this app.)
 - **Days:** day indexes are Monday = 0 to Sunday = 6 (`dow()`). Dates are local `YYYY-MM-DD` strings (`key()`).
 
 ## Data model (localStorage `liftlog.v1`)
@@ -143,12 +144,12 @@ The map uses `BodyChart` from `@emmorts/body-muscles` 2.1.1, created in `mount()
   - Lower Back = `lower-back-erectors` + `lower-back-ql` + `spine`.
   - Obliques = `obliques` + `serratus-anterior`.
   - Not used anywhere: `nape`, `head`, hands, feet and similar.
-- **Split regions:** some library regions are one SVG path made of several shapes that belong to different muscles. The app splits these at runtime by cloning:
-  - `splitDelts()`: the `shoulder-side-*` path has 2 shapes. The outer one stays Lateral Delt; the inner clone gets class `.fd` and becomes Front Delt (`@fd`).
-  - `splitKnees()`: the `knee-*` path has 3 shapes. The kneecap triangle clone gets class `.kp` and becomes part of Quads (`@kp`); the two side slivers stay `knee`, which counts as Calves.
-  - `splitArms()`: the `biceps-*` path has 3 shapes. The thin outer sliver clone gets class `.ts` and becomes part of Triceps (`@ts`); the other two stay Biceps.
-  - `paintFD()` paints all three clone classes from `FD`, `KP` and `TS`, which `bodyState()` sets. It has to set the "selected" stroke and filter itself, because the library doesn't manage the clones.
-  - **Recipe for a new split:** take `BodyMuscles.MUSCLE_DEFS[name].path`, split it on `/(?=M\s)/`, and find the rendered path whose `d` equals the full path. Skip silhouette copies whose `style` contains `bm-background-fill`. Set its `d` to the shapes that stay, then insert a clone after it holding the other shapes and a new class. Then extend `bodyState`, `RG`, `paintFD`, `mount()` and the tests.
+- **Split regions:** some library regions are one SVG path made of several shapes that belong to different muscles. The `SPLITS` table lists them, and `splitRegions()` (called from `mount()`) splits each `<region>-left/-right` path at runtime: it splits the library's path on `/(?=M\s)/`, finds the rendered path whose `d` equals it (skipping silhouette copies), keeps the other shapes on it, and inserts a clone after it holding shape number `take` with class `cls`:
+  - `shoulder-side` (2 shapes): the outer one stays Lateral Delt; the inner clone `.fd` becomes Front Delt (`@fd`).
+  - `knee` (3 shapes): the kneecap triangle clone `.kp` becomes part of Quads (`@kp`); the two side slivers stay `knee`, which counts as Calves.
+  - `biceps` (3 shapes): the thin outer sliver clone `.ts` becomes part of Triceps (`@ts`); the other two stay Biceps.
+  - `bodyState()` totals the `@` regions like any other region and stores their colour codes in `VR`. `paintSplits()` paints the clones from `VR`. It has to set the "selected" stroke and filter itself, because the library doesn't manage the clones.
+  - **Recipe for a new split:** render the region's shapes one at a time to see which is which, add a row to `SPLITS`, put `'@<cls>'` in the right `RG` entry, then update `test_splits.py` and `EXPECTED` in `test_muscle_counts.py`.
 - **Library quirks:**
   - In non-interactive mode, region paths have no ids or data attributes, only `d`, `style`, `class` and `fill`.
   - Every region path also exists as a silhouette copy (its style includes `bm-background-fill`). Always filter those out.

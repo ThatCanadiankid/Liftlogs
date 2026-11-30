@@ -26,7 +26,7 @@ The workflow adds the commit hash to the service-worker version in the published
 
 ## Work on it with Claude Code
 
-Open this folder with Claude Code. It reads `CLAUDE.md` automatically, which has the full background. `KICKOFF_PROMPT.md` has a first message to paste.
+Open this folder with Claude Code. It reads `CLAUDE.md` automatically, which has the full background.
 
 ## Tests
 

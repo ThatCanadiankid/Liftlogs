@@ -2,13 +2,13 @@
  * Lift Log app script. Plain browser JS, no modules, no build step. Loaded after vendor/body-muscles.umd.min.js
  * (global `BodyMuscles`). Sections, top to bottom:
  *   1. Constants and muscle groups (DAYS, M, GN/GRP, helpers)
- *   2. State and persistence (S, save, sync, toast)
- *   3. Body map (RG mapping, bodyState, heat, mount, split* and paintFD)
+ *   2. State and persistence (S, save, savePlan, toast)
+ *   3. Body map (RG mapping, SPLITS, bodyState, heat, mount, splitRegions, paintSplits)
  *   4. Today screen (rest day, rows, Push/Pull/Legs/Core legend, home, paint)
  *   5. Workout actions (begin, tog, finish, delSave, pause, ask dialog, discard)
  *   6. Backup and restore (BK markup, exportData, importData)
  *   7. Edit plan and day editor (planView, dayView) and Stats (stats)
- *   8. Render and event handlers (render, click, input)
+ *   8. Render and event handlers (render, click, input, change)
  *   9. Drag a workout day onto a rest day
  *  10. Startup (stale workout clean-up, first render, storage persistence, service worker)
  * Views are re-rendered as HTML strings into <main id="app">; clicks are routed by data-a attributes.
@@ -66,6 +66,7 @@ const tint = (el, m) => {
   el.style.setProperty('--on', 'var(--on' + g + ')');
 };
 const gs = m => `style="--g:var(--c${gi(m)});--on:var(--on${gi(m)})"`;
+
 /* ---------- 2. State and persistence (localStorage key liftlog.v1) ---------- */
 const LS = 'liftlog.v1',
   app = document.getElementById('app');
@@ -92,9 +93,7 @@ let S,
   view = 'home',
   editDay = null,
   cur = null,
-  col = null,
   dr = null,
-  pt,
   tt;
 try {
   S = JSON.parse(localStorage.getItem(LS));
@@ -133,21 +132,9 @@ function save() {
     localStorage.setItem(LS, JSON.stringify(S));
   } catch (x) {}
 }
-function sync(id, data) {
-  save();
-  if (col)
-    try {
-      col
-        .doc(id)
-        .set(data)
-        .catch(() => {});
-    } catch (x) {}
-}
-function syncPlan() {
+function savePlan() {
   S.pm = Date.now();
   save();
-  clearTimeout(pt);
-  pt = setTimeout(() => sync('plan', { plan: S.plan, pm: S.pm }), 700);
 }
 function toast(m) {
   const t = document.getElementById('toast');
@@ -158,7 +145,8 @@ function toast(m) {
 }
 
 /* ---------- 3. Body map ---------- */
-/* body map: @emmorts/body-muscles. Each muscle group maps to library regions (both sides unless central). */
+/* @emmorts/body-muscles. Each muscle maps to library regions (both sides unless central). Names starting
+   with @ are virtual regions made by SPLITS below. */
 const RG = {
   Chest: ['chest-upper', 'chest-lower'],
   'Front Delt': ['@fd'],
@@ -180,22 +168,23 @@ const RG = {
   Calves: ['calves-gastroc-medial', 'calves-gastroc-lateral', 'calves-soleus', 'tibialis-anterior', 'knee']
 };
 const CENTRAL = ['spine', 'nape'];
+/* Some library regions are one SVG path holding shapes that belong to different muscles. Each entry splits
+   the '<region>-left' and '-right' paths into `n` shapes: shape number `take` moves to a clone with class
+   `cls`, painted by paintSplits() as the virtual region '@<cls>'; the rest stay with the library. */
+const SPLITS = [
+  { region: 'shoulder-side', n: 2, take: 1, cls: 'fd' }, // inner cap = Front Delt; outer stays Lateral Delt
+  { region: 'knee', n: 3, take: 0, cls: 'kp' }, // kneecap = Quads; the side slivers stay knee (Calves)
+  { region: 'biceps', n: 3, take: 2, cls: 'ts' } // thin outer sliver = Triceps; the rest stays Biceps
+];
 let chart = null,
-  FD = 0,
-  KP = 0,
-  TS = 0;
+  VR = {}; // paint value per split class, e.g. { fd: 2 }, set by bodyState()
 function bodyState() {
-  FD = 0;
-  KP = 0;
-  TS = 0;
   const A = S.active,
-    st = {};
-  if (!A) return st;
-  const t = {},
+    st = {},
+    t = {},
     reg = {};
-  let fd = 0,
-    kp = 0,
-    ts = 0;
+  VR = {};
+  if (!A) return st;
   A.items.forEach(x => {
     if (x.done) t[x.muscle] = (t[x.muscle] || 0) + x.sets;
   });
@@ -203,19 +192,7 @@ function bodyState() {
     const s = Math.max(1, t[m]),
       g = gi(m);
     for (const b of RG[m] || []) {
-      if (b === '@fd') {
-        fd += s;
-        continue;
-      }
-      if (b === '@kp') {
-        kp += s;
-        continue;
-      }
-      if (b === '@ts') {
-        ts += s;
-        continue;
-      }
-      for (const id of CENTRAL.includes(b) ? [b] : [b + '-left', b + '-right']) {
+      for (const id of b[0] === '@' || CENTRAL.includes(b) ? [b] : [b + '-left', b + '-right']) {
         const r = reg[id] || (reg[id] = { s: 0, g: g, top: 0 });
         r.s += s;
         if (s > r.top) {
@@ -225,10 +202,11 @@ function bodyState() {
       }
     }
   }
-  for (const id in reg) st[id] = { intensity: enc(reg[id].g, reg[id].s), selected: true };
-  FD = fd > 0 ? enc(0, fd) : 0;
-  KP = kp > 0 ? enc(2, kp) : 0;
-  TS = ts > 0 ? enc(0, ts) : 0;
+  for (const id in reg) {
+    const i = enc(reg[id].g, reg[id].s);
+    if (id[0] === '@') VR[id.slice(1)] = i;
+    else st[id] = { intensity: i, selected: true };
+  }
   return st;
 }
 const heat = i => {
@@ -255,47 +233,43 @@ function mount() {
   }
   if (chart)
     try {
-      splitDelts();
-      splitKnees();
-      splitArms();
-      paintFD();
+      splitRegions();
+      paintSplits();
     } catch (x) {}
 }
-
-/* The library draws each deltoid cap as one region made of two shapes. Split it so the outer shape stays Lateral Delt (library-controlled) and the inner shape becomes Front Delt (painted by paintFD). */
-function splitDelts() {
+function splitRegions() {
   const el = document.getElementById('bm'),
-    D = window.BodyMuscles && BodyMuscles.MUSCLE_DEFS;
+    D = BodyMuscles.MUSCLE_DEFS;
   if (!el || !D) return;
-  ['left', 'right'].forEach(s => {
-    const def = D['shoulder-side-' + s];
-    if (!def) return;
-    const full = def.path.trim(),
-      parts = full
-        .split(/(?=M\s)/)
-        .map(x => x.trim())
-        .filter(Boolean);
-    if (parts.length !== 2) return;
-    const o = [...el.querySelectorAll('svg path')].find(
-      p =>
-        (p.getAttribute('d') || '').trim() === full &&
-        !(p.getAttribute('style') || '').includes('bm-background-fill')
-    );
-    if (!o) return;
-    o.setAttribute('d', parts[0]);
-    const c = o.cloneNode(false);
-    c.setAttribute('d', parts[1]);
-    c.classList.add('fd');
-    o.after(c);
-  });
+  // Every region is also drawn as a silhouette copy; only split the real one.
+  const paths = [...el.querySelectorAll('svg path')].filter(
+    p => !(p.getAttribute('style') || '').includes('bm-background-fill')
+  );
+  SPLITS.forEach(({ region, n, take, cls }) =>
+    ['left', 'right'].forEach(side => {
+      const def = D[region + '-' + side];
+      if (!def) return;
+      const full = def.path.trim(),
+        parts = full
+          .split(/(?=M\s)/)
+          .map(x => x.trim())
+          .filter(Boolean);
+      if (parts.length !== n) return;
+      const o = paths.find(p => (p.getAttribute('d') || '').trim() === full);
+      if (!o) return;
+      const c = o.cloneNode(false);
+      o.setAttribute('d', parts.filter((_, i) => i !== take).join(' '));
+      c.setAttribute('d', parts[take]);
+      c.classList.add(cls);
+      o.after(c);
+    })
+  );
 }
-function paintFD() {
-  [
-    ['fd', FD],
-    ['kp', KP],
-    ['ts', TS]
-  ].forEach(([k, v]) =>
-    document.querySelectorAll('#bm svg path.' + k).forEach(c => {
+/* The library doesn't know about the clones, so copy the original's style and paint them here. */
+function paintSplits() {
+  SPLITS.forEach(({ cls }) => {
+    const v = VR[cls] || 0;
+    document.querySelectorAll('#bm svg path.' + cls).forEach(c => {
       const o = c.previousElementSibling;
       if (!o) return;
       c.style.cssText = o.style.cssText;
@@ -305,61 +279,10 @@ function paintFD() {
         c.style.strokeWidth = 'var(--bm-region-stroke-width-selected)';
         c.style.filter = 'var(--bm-region-active-shadow)';
       } else c.style.filter = 'none';
-    })
-  );
-}
-function splitKnees() {
-  const el = document.getElementById('bm'),
-    D = window.BodyMuscles && BodyMuscles.MUSCLE_DEFS;
-  if (!el || !D) return;
-  ['left', 'right'].forEach(s => {
-    const def = D['knee-' + s];
-    if (!def) return;
-    const full = def.path.trim(),
-      parts = full
-        .split(/(?=M\s)/)
-        .map(x => x.trim())
-        .filter(Boolean);
-    if (parts.length !== 3) return;
-    const o = [...el.querySelectorAll('svg path')].find(
-      p =>
-        (p.getAttribute('d') || '').trim() === full &&
-        !(p.getAttribute('style') || '').includes('bm-background-fill')
-    );
-    if (!o) return;
-    o.setAttribute('d', parts[1] + ' ' + parts[2]);
-    const c = o.cloneNode(false);
-    c.setAttribute('d', parts[0]);
-    c.classList.add('kp');
-    o.after(c);
+    });
   });
 }
-function splitArms() {
-  const el = document.getElementById('bm'),
-    D = window.BodyMuscles && BodyMuscles.MUSCLE_DEFS;
-  if (!el || !D) return;
-  ['left', 'right'].forEach(s => {
-    const def = D['biceps-' + s];
-    if (!def) return;
-    const full = def.path.trim(),
-      parts = full
-        .split(/(?=M\s)/)
-        .map(x => x.trim())
-        .filter(Boolean);
-    if (parts.length !== 3) return;
-    const o = [...el.querySelectorAll('svg path')].find(
-      p =>
-        (p.getAttribute('d') || '').trim() === full &&
-        !(p.getAttribute('style') || '').includes('bm-background-fill')
-    );
-    if (!o) return;
-    o.setAttribute('d', parts[0] + ' ' + parts[1]);
-    const c = o.cloneNode(false);
-    c.setAttribute('d', parts[2]);
-    c.classList.add('ts');
-    o.after(c);
-  });
-}
+
 /* ---------- 4. Today screen ---------- */
 const RM = [
   ['Rest day, baby!', 'Your muscles are rebuilding right now. Lying down is technically training.'],
@@ -445,7 +368,7 @@ function paint() {
   if (chart)
     try {
       chart.update({ bodyState: bodyState() });
-      paintFD();
+      paintSplits();
     } catch (x) {}
   lgPaint(A.items);
   const p = document.getElementById('prog');
@@ -454,12 +377,8 @@ function paint() {
 /* ---------- 5. Workout actions ---------- */
 function begin() {
   const n = new Date(),
-    k = key(n),
-    L = S.logs[k];
-  const items = L
-    ? L.exercises.map(x => ({ ...x, id: rid() }))
-    : S.plan[dow(n)].map(x => ({ id: x.id, name: x.name, muscle: x.muscle, sets: x.sets, done: false }));
-  S.active = { date: k, t: Date.now(), items };
+    items = S.plan[dow(n)].map(({ id, name, muscle, sets }) => ({ id, name, muscle, sets, done: false }));
+  S.active = { date: key(n), t: Date.now(), items };
   save();
   render();
 }
@@ -485,34 +404,23 @@ function finish(quiet) {
     const d = new Date(A.date + 'T12:00:00'),
       by = {};
     done.forEach(x => (by[x.muscle] = (by[x.muscle] || 0) + x.sets));
-    sync(
-      'log-' + A.date,
-      (S.logs[A.date] = {
-        date: A.date,
-        week: key(monday(d)),
-        weekday: dow(d),
-        startedAt: A.t,
-        finishedAt: Date.now(),
-        exercises: A.items.map(({ name, muscle, sets, done }) => ({ name, muscle, sets, done })),
-        setsByMuscle: by
-      })
-    );
+    S.logs[A.date] = {
+      date: A.date,
+      week: key(monday(d)),
+      weekday: dow(d),
+      startedAt: A.t,
+      finishedAt: Date.now(),
+      exercises: A.items.map(({ name, muscle, sets, done }) => ({ name, muscle, sets, done })),
+      setsByMuscle: by
+    };
     if (!quiet) toast('Workout saved');
   } else if (!quiet) toast('Nothing ticked, nothing logged');
   save();
   if (!quiet) render();
 }
-
 function delSave() {
   const k = key(new Date());
   delete S.logs[k];
-  if (col)
-    try {
-      col
-        .doc('log-' + k)
-        .delete()
-        .catch(() => {});
-    } catch (x) {}
   save();
   toast('Save deleted');
   render();
@@ -551,13 +459,6 @@ function ask(title, msg, btns) {
 function discard() {
   const k = S.active.date;
   delete S.logs[k];
-  if (col)
-    try {
-      col
-        .doc('log-' + k)
-        .delete()
-        .catch(() => {});
-    } catch (x) {}
   S.active = null;
   save();
   toast('Workout discarded');
@@ -693,7 +594,7 @@ function render() {
 function clean() {
   if (editDay != null) {
     S.plan[editDay] = S.plan[editDay].filter(x => x.name.trim());
-    syncPlan();
+    savePlan();
   }
 }
 function newEx() {
@@ -710,7 +611,7 @@ function mv(k) {
     j = i + k;
   if (i < 0 || j < 0 || j >= l.length) return;
   [l[i], l[j]] = [l[j], l[i]];
-  syncPlan();
+  savePlan();
   render();
 }
 
@@ -770,7 +671,7 @@ document.addEventListener('click', ev => {
   else if (a === 'del') {
     S.plan[editDay] = S.plan[editDay].filter(x => x.id !== cur);
     cur = null;
-    syncPlan();
+    savePlan();
     render();
   } else if (a === 'addex') newEx();
   else if (a === 'exp') exportData();
@@ -796,12 +697,19 @@ document.addEventListener('input', ev => {
       x.muscle = v;
       tint(ev.target.closest('.ex'), v);
     } else x.sets = n;
-    syncPlan();
+    savePlan();
+  }
+});
+document.addEventListener('change', ev => {
+  const f = ev.target.id === 'imp' && ev.target.files[0];
+  if (f) {
+    importData(f);
+    ev.target.value = '';
   }
 });
 
 /* ---------- 9. Drag a workout day onto a rest day ---------- */
-/* drag a workout day onto an empty (rest) day: pick it up, tilt with motion, set it down */
+/* Pick it up, tilt it with horizontal motion, set it down. */
 const vib = n => {
   try {
     navigator.vibrate && navigator.vibrate(n);
@@ -874,7 +782,7 @@ function endDrag() {
   if (hot) {
     S.plan[d.to] = S.plan[d.from];
     S.plan[d.from] = [];
-    syncPlan();
+    savePlan();
     vib(18);
   }
   setTimeout(
@@ -898,14 +806,6 @@ addEventListener('pointercancel', endDrag);
 /* ---------- 10. Startup ---------- */
 if (S.active && S.active.date !== key(new Date())) finish(true);
 render();
-
-document.addEventListener('change', ev => {
-  const f = ev.target.id === 'imp' && ev.target.files[0];
-  if (f) {
-    importData(f);
-    ev.target.value = '';
-  }
-});
 try {
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
 } catch (x) {}
