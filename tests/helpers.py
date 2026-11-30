@@ -1,0 +1,67 @@
+"""Shared helpers for the Playwright tests. Serve a folder, seed app data, count lit body-map shapes."""
+import contextlib, datetime, functools, http.server, os, socket, threading
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+APP = os.path.join(ROOT, 'app')
+SHOTS = os.path.join(ROOT, 'tests', 'shots')
+PHONE = dict(viewport={'width': 390, 'height': 844}, device_scale_factor=2)
+
+MUSCLES = ['Chest', 'Front Delt', 'Lateral Delt', 'Rear Delt', 'Biceps', 'Triceps', 'Forearms', 'Abs', 'Obliques',
+           'Traps', 'Upper Back', 'Lats', 'Lower Back', 'Glutes', 'Quads', 'Adductors', 'Hamstrings', 'Calves']
+
+
+@contextlib.contextmanager
+def serve(root=APP):
+    """Serve `root` on a free localhost port; yields the base URL."""
+    class Quiet(http.server.SimpleHTTPRequestHandler):
+        def log_message(self, *a): pass
+    with socket.socket() as s:
+        s.bind(('127.0.0.1', 0)); port = s.getsockname()[1]
+    httpd = http.server.ThreadingHTTPServer(('127.0.0.1', port), functools.partial(Quiet, directory=root))
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    try:
+        yield 'http://127.0.0.1:%d/' % port
+    finally:
+        httpd.shutdown()
+
+
+def today_dow():
+    """App day index for today: 0 = Monday ... 6 = Sunday."""
+    return datetime.date.today().weekday()
+
+
+def ex(i, name, muscle, sets):
+    return {'id': 'e%d' % i, 'name': name, 'muscle': muscle, 'sets': sets}
+
+
+def plan_with(today_items, others=None):
+    """Plan with `today_items` on today's weekday; `others` maps day offsets from today (1..6) to item lists."""
+    t = today_dow(); plan = {str(i): [] for i in range(7)}
+    plan[str(t)] = today_items
+    for off, items in (others or {}).items():
+        plan[str((t + off) % 7)] = items
+    return plan
+
+
+def seed(page, plan, logs=None, active=None):
+    page.evaluate("s=>localStorage.setItem('liftlog.v1',JSON.stringify(s))",
+                  {'pm': 1, 'logs': logs or {}, 'active': active, 'plan': plan})
+    page.reload(); page.wait_for_selector('h1'); page.wait_for_timeout(300)
+
+
+def begin(page):
+    page.click('[data-a=begin]'); page.click('.dlg .btn:has-text("Begin")'); page.wait_for_selector('[data-a=fin]')
+
+
+# Lit = computed fill differs from the most common fill, ignoring the silhouette copies the library draws.
+LIT_JS = """()=>{const all=[...document.querySelectorAll('#bm svg path')].filter(p=>!(p.getAttribute('style')||'').includes('bm-background-fill'));
+ const f=p=>getComputedStyle(p).fill,cnt={};all.forEach(p=>cnt[f(p)]=(cnt[f(p)]||0)+1);
+ const base=Object.entries(cnt).sort((a,b)=>b[1]-a[1])[0][0],lit=all.filter(p=>f(p)!==base);
+ return {lit:lit.length,total:all.length,xs:lit.map(p=>Math.round(p.getBBox().x*10)/10).sort((a,b)=>a-b),
+  clones:{fd:document.querySelectorAll('#bm path.fd').length,kp:document.querySelectorAll('#bm path.kp').length,ts:document.querySelectorAll('#bm path.ts').length}}}"""
+
+
+def lit(page, wait=450):
+    page.wait_for_timeout(wait); return page.evaluate(LIT_JS)
+
+DAYS_OFFSET_REST = 1   # test_flows keeps the day after today empty so it can drag onto it

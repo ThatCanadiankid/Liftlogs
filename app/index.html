@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Lift Log</title>
+    <meta name="theme-color" content="#eceef3" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#161a23" media="(prefers-color-scheme: dark)" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Lift Log" />
+    <link rel="manifest" href="manifest.webmanifest" />
+    <link rel="icon" href="icon-192.png" />
+    <link rel="apple-touch-icon" href="apple-touch-icon.png" />
+    <link rel="preload" href="fonts/archivo-variable.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="styles.css" />
+    <script src="vendor/body-muscles.umd.min.js"></script>
+  </head>
+  <body>
+    <main id="app"></main>
+    <div id="toast"></div>
+    <nav>
+      <button data-a="nav" data-v="edit">
+        <svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4" /></svg>Edit
+      </button>
+      <button data-a="nav" data-v="home">
+        <svg viewBox="0 0 24 24"><path d="M6 7v10M3 10v4M18 7v10M21 10v4M6 12h12" /></svg>Today
+      </button>
+      <button data-a="nav" data-v="stats">
+        <svg viewBox="0 0 24 24"><path d="M5 20V10M12 20V4M19 20v-7" /></svg>Stats
+      </button>
+    </nav>
+    <script src="app.js"></script>
+  </body>
+</html>

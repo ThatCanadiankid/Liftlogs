@@ -1,0 +1,28 @@
+#!/usr/bin/env python3
+"""Run every test against app/ and against the single-file standalone build. Exit code 0 = all passed.
+
+  python3 tests/run_all.py
+"""
+import os, sys, tempfile
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'tools'))
+from helpers import APP, serve
+import release, test_flows, test_muscle_counts, test_splits
+
+TESTS = [('muscle counts', test_muscle_counts.run), ('region splits', test_splits.run), ('flows', test_flows.run)]
+
+
+def suite(label, root):
+    ok = True
+    with serve(root) as url:
+        for name, fn in TESTS:
+            print('[%s] %s' % (label, name)); r = fn(url); ok &= r; print('  ->', 'PASS' if r else 'FAIL')
+    return ok
+
+
+if __name__ == '__main__':
+    ok = suite('app/', APP)
+    d = tempfile.mkdtemp()
+    open(os.path.join(d, 'index.html'), 'w', encoding='utf-8').write(release.standalone())
+    ok &= suite('standalone', d)
+    print('\nALL PASSED' if ok else '\nSOME TESTS FAILED'); sys.exit(0 if ok else 1)

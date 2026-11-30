@@ -1,0 +1,35 @@
+// Cache-first service worker. Bump VERSION on every release (tools/release.py does it) so installed
+// phones download the new files; the old cache is deleted when the new worker activates.
+const VERSION = 'liftlog-v13';
+const FILES = [
+  './',
+  './index.html',
+  './styles.css',
+  './app.js',
+  './vendor/body-muscles.umd.min.js',
+  './fonts/archivo-variable.woff2',
+  './manifest.webmanifest',
+  './icon-192.png',
+  './icon-512.png',
+  './apple-touch-icon.png'
+];
+self.addEventListener('install', e =>
+  e.waitUntil(
+    caches
+      .open(VERSION)
+      .then(c => c.addAll(FILES))
+      .then(() => self.skipWaiting())
+  )
+);
+self.addEventListener('activate', e =>
+  e.waitUntil(
+    caches
+      .keys()
+      .then(k => Promise.all(k.filter(x => x !== VERSION).map(x => caches.delete(x))))
+      .then(() => clients.claim())
+  )
+);
+self.addEventListener('fetch', e => {
+  if (e.request.method !== 'GET') return;
+  e.respondWith(caches.match(e.request).then(r => r || fetch(e.request)));
+});
