@@ -18,6 +18,12 @@ Open http://localhost:8000. Phone-sized windows look best (browser dev tools, de
 
 Your workouts are stored in the phone's browser storage for that address, so updating the files never touches them. Export a backup now and then from **Edit → Backup & restore**.
 
+## GitHub Pages
+
+`.github/workflows/pages.yml` publishes the `app/` folder to GitHub Pages whenever something under `app/` changes on `main` (or when run by hand from the Actions tab). One-time setup: **Settings → Pages → Build and deployment → Source: GitHub Actions**.
+
+The workflow adds the commit hash to the service-worker version in the published copy, so installed phones always pick up a new deploy. Pages is a different address from your Caddy server, so its data is separate: use Backup & restore to move workouts between them.
+
 ## Work on it with Claude Code
 
 Open this folder with Claude Code. It reads `CLAUDE.md` automatically, which has the full background. `KICKOFF_PROMPT.md` has a first message to paste.
