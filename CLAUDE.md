@@ -1,6 +1,6 @@
 # Lift Log: context for Claude Code
 
-Lift Log is a mobile-first workout checklist built as a Progressive Web App. One person uses it: the owner of this repo. It is hosted on GitHub Pages at https://thatcanadiankid.github.io/Liftlogs/ (published from `app/` by a workflow), and they run it installed on an Android phone in dark mode. It used to be self-hosted with Caddy; see "Release and deploy". It is plain HTML, CSS and JavaScript with no framework, no bundler and no backend. All data lives in the phone's browser storage.
+Lift Log is a mobile-first workout checklist built as a Progressive Web App. One person uses it: the owner of this repo. It is hosted on GitHub Pages, served straight from the `main` branch, so the app is at https://thatcanadiankid.github.io/Liftlogs/app/, and they run it installed on an Android phone in dark mode. It used to be self-hosted with Caddy; see "Release and deploy". It is plain HTML, CSS and JavaScript with no framework, no bundler and no backend. All data lives in the phone's browser storage.
 
 The app was built in a long chat session before this repo existed. This file captures everything from that session that matters. Read it fully before changing anything.
 
@@ -9,7 +9,7 @@ The app was built in a long chat session before this repo existed. This file cap
 1. **Don't break existing behaviour.** Everything under "Behaviour" below was asked for explicitly and tested. When a change touches it, run `python3 tests/run_all.py`. All tests must pass before you call the work done.
 2. **Body-map changes must be checked visually.** The muscle library's region names don't match the anatomy it draws (details below). Never change a mapping based on region names alone. Render it, look at it, and update the expected counts in `tests/test_muscle_counts.py` on purpose.
 3. **Keep user data compatible.** The localStorage key `liftlog.v1`, the shape of `S`, and the backup JSON format (`{app:'liftlog', v:1, exportedAt, data:S}`) must keep loading. If you must change the shape, write a migration that runs on load, and keep import working for old backups.
-4. **Every release needs a new service-worker version.** The service worker is cache-first, so without a new `VERSION` installed phones keep serving the old files forever. The Pages workflow guarantees this by appending the commit hash to `VERSION` in the published copy; `tools/release.py` bumps the number itself in the repo. Keep the stamp step in the workflow working.
+4. **Bump the service-worker version with every change to `app/`.** Run `python3 tools/release.py` and commit the new `VERSION` in `app/sw.js` with the change. Pages serves the repo as-is and the service worker is cache-first, so without a new `VERSION` installed phones keep serving the old files forever.
 5. **No frameworks, build tools, or CDN dependencies in `app/`.** The app must work offline once installed. Third-party code goes in `app/vendor/` with its licence, and gets added to the `FILES` list in `app/sw.js`.
 6. **Look at it on a phone screen.** Check changes at 390x844 in both dark and light themes. `python3 tests/screenshots.py` writes every screen to `tests/shots/`; open the images and look before saying something looks right.
 7. **Be plain and honest with the user.** Say what changed, mention any change in behaviour they didn't ask for, and say what you couldn't verify, such as anything that needs a real phone. Don't claim something works without having run it.
@@ -21,7 +21,7 @@ The app was built in a long chat session before this repo existed. This file cap
 app/                      Everything the website serves. Published to GitHub Pages as-is
   index.html              Markup shell: head metas, <main id="app">, #toast, bottom <nav>, script/style tags
   styles.css              All styles. Light tokens in :root, dark tokens in a prefers-color-scheme block
-  app.js                  The whole app (about 900 lines, 10 numbered sections, see its header comment)
+  app.js                  The whole app (about 1000 lines, 10 numbered sections, see its header comment)
   vendor/body-muscles.umd.min.js   @emmorts/body-muscles 2.1.1 (Apache-2.0). Never edit
   fonts/archivo-variable.woff2     Archivo variable subset, axes wght 100-900 and wdth 62-125 (OFL)
   sw.js                   Cache-first service worker. VERSION and FILES list
@@ -32,7 +32,6 @@ tools/make_icons.py       Regenerates the three PNG icons (Pillow)
 tests/                    Playwright (Python) tests and the screenshot tool. See "Testing"
 reference/claude-artifact-version.html   Older variant published as a claude.ai artifact. Not maintained, see below
 dist/                     Build output (git-ignored)
-.github/workflows/pages.yml  Publishes app/ to GitHub Pages (see "Release and deploy")
 .prettierrc.json          Formatting used for app/ (npx prettier --write app/). .prettierignore keeps vendor/ out
 ```
 
@@ -49,9 +48,10 @@ Test setup, done once: `pip install -r requirements-dev.txt` then `python3 -m pl
 ## How app.js works
 
 - **Rendering:** each view is an HTML string built by `home()`, `planView()`, `dayView()` or `stats()`, then put into `<main id="app">` by `render()`. `render()` destroys and recreates the body-map chart each time. During a live workout, `paint()` updates the map, the Push/Pull/Legs/Core strip and the progress text in place without a full re-render.
-- **Events:** one delegated `click` listener routes on `data-a` attributes (`nav, begin, resume, delsave, fin, tog, add, open, back, sel, up, down, del, addex, exp, imp`). One `input` listener handles `data-f` fields (`s` = sets in a live workout; `name`, `muscle`, `sets` in the day editor). Dragging uses pointer events on `[data-drag]` handles.
-- **Dialogs:** `ask(title, msg, buttons)`. A button with `c:` needs a second tap and shows that text on the first tap; Discard uses this.
-- **Globals:** `S` (state), `view` (`home|edit|stats`), `editDay` (0-6 or null), `cur` (expanded exercise id), `dr` (drag state), `chart`, and `VR` (paint values for the split regions, keyed by clone class).
+- **Events:** one delegated `click` listener routes on `data-a` attributes (`nav, begin, resume, delsave, fin, tog, add, open, back, sel, up, down, del, addex, exp, imp, gstep, year`). One `input` listener handles `data-f` fields (`s` = sets in a live workout; `name`, `muscle`, `sets` in the day editor). Dragging uses pointer events on `[data-drag]` handles.
+- **Dialogs:** `ask(title, msg, buttons, extra)`. A button with `c:` needs a second tap and shows that text on the first tap; Discard uses this. `extra` is optional HTML above the buttons (the goal stepper), and `ask` returns the overlay so a button's `f` can read inputs from it.
+- **Long press:** holding a `.ring` for 450 ms opens `goalDialog()`; moving more than 10px cancels (so the row still scrolls). The click that can follow the release is swallowed once (within 300 ms) so it can't hit the new dialog.
+- **Globals:** `S` (state), `view` (`home|edit|stats`), `editDay` (0-6 or null), `cur` (expanded exercise id), `dr` (drag state), `lp` (long-press state), `yearOpen` (heatmap shows the year), `chart`, `tone` (the map's colour function) and `VR` (paint values for the split regions, keyed by clone class).
 - **Saving:** `save()` writes `S` to localStorage. `savePlan()` also stamps `S.pm`; call it after any plan edit. (The artifact variant's cloud-sync code, `col` and `sync()`, was removed from this app.)
 - **Days:** day indexes are Monday = 0 to Sunday = 6 (`dow()`). Dates are local `YYYY-MM-DD` strings (`key()`).
 
@@ -65,14 +65,15 @@ S = {
                    items:[ {id, name, muscle, sets, done} ] }, // the workout in progress
   logs: { "YYYY-MM-DD": { date, week:"YYYY-MM-DD" (that week's Monday), weekday:0-6,
                           startedAt, finishedAt, exercises:[{name,muscle,sets,done}],
-                          setsByMuscle:{ Chest:8, ... } } }   // only finished (saved) workouts
+                          setsByMuscle:{ Chest:8, ... } } },  // only finished (saved) workouts
+  goals: { Chest: 12, ... }        // weekly set goal per muscle; missing = GOAL (10). Added with Stats
 }
 ```
 
-- A fresh install seeds a sample plan (Mon/Wed/Fri). `fixPlan()` makes sure keys 0-6 exist.
+- A fresh install seeds a sample plan (Mon/Wed/Fri). `fixState()` runs on load and after import: it makes sure plan keys 0-6 exist and that `goals` is an object, so saves and backups from before Stats still load. `goal(m)` reads a goal with the default.
 - If `active.date` isn't today when the app loads, the workout is finished quietly: it's saved if anything was ticked, otherwise dropped.
 - `muscle` is one of the 18 names in `M`: Chest, Front Delt, Lateral Delt, Rear Delt, Biceps, Triceps, Forearms, Abs, Obliques, Traps, Upper Back, Lats, Lower Back, Glutes, Quads, Adductors, Hamstrings, Calves.
-- `logs` exist to feed a future Stats page, mainly sets per muscle group per week.
+- Stats reads `logs` by date key (`thisWeek()` compares `monday()` of each date), not the stored `week` field.
 
 ## Behaviour (all requested by the user; keep it)
 
@@ -100,7 +101,11 @@ S = {
 - **Day editor:** opened with Edit or Add workout. There's a back link to all days, and the exercises are listed with numbered discs in their group colour. Tapping one expands it to Name, Muscle group (a select grouped into Push, Pull, Legs and Core), Default sets, and Up / Down / Delete. "Add exercise" adds a new one and focuses its name. Exercises with an empty name are removed when you leave the day.
 - **Backup & restore:** a collapsible row at the bottom of Edit plan. Export uses the Web Share sheet if available, otherwise downloads `lift-log-backup-YYYY-MM-DD.json`. Import asks for confirmation, then replaces all data. The user once asked for this to be "more discreet". The redesign then made it so faint they thought it was gone, so it's now a clear but quiet full-width row. Keep it findable.
 
-**Stats:** for now this is only an empty state ("Charts are on the way") and a count of saved sessions. The data is already collected.
+**Stats** (requested 2026-11-30): this week means Monday to Sunday of the current week, and only saved logs count (an active or paused workout doesn't).
+- **Body map** at the top, all in one colour (chalk: `--ink`), brightness by sets relative to each muscle's goal: `statsState()` gives intensity `ceil(10 * sets / goal)` (1-10), and `glow(i)` mixes `--ink` into `--mus` from 14% to 90%. Fully lit = goal met. The line under it gives the week's sets and workouts.
+- **Sets per muscle:** a horizontally scrolling row of rings, one per muscle, in `M` order grouped Push/Pull/Legs/Core and in group colours. Each shows `sets/goal`, its edge fills towards the goal (SVG circle, `pathLength=100`, fills in on open), and gets a tick badge once the goal is met. **Hold a ring to edit its goal** (dialog with − / number / +, 1 to 50; default 10). A short tap shows the toast "Hold a muscle to change its goal".
+- **Heatmap:** this month's calendar (Monday first), each day shaded in four chalk steps by that day's sets (under 10, 10-19, 20-29, 30+), today outlined, future days faded. Tapping it reveals the year as 12 mini months (no numbers), and tapping again goes back. The user's words: "a heatmap that shows the days you've logged this month. When clicked, it reveals the year."
+- The user chose: brightness relative to the goal (not a fixed count), default goal 10 sets.
 
 **Theme:** follows the operating system's light or dark setting. The `theme-color` meta tags and the manifest colours match the backgrounds (#161a23 dark, #eceef3 light). The user specifically complained about "jarring blue" status bars in an earlier version, so keep them matched.
 
@@ -129,10 +134,11 @@ The concept: Olympic weight-plate colours code the muscle groups, and that codin
 
 ## The body map (the fiddly part)
 
-The map uses `BodyChart` from `@emmorts/body-muscles` 2.1.1, created in `mount()` with `view: ViewSide.BOTH`, `interactive: false`, `intensityColor: heat`, and front/back labels. `bodyState()` builds `{ '<region>-left': {intensity, selected:true}, ... }` from the ticked items. `selected:true` gives the lit glow.
+The map uses `BodyChart` from `@emmorts/body-muscles` 2.1.1, created in `mount()` with `view: ViewSide.BOTH`, `interactive: false`, `intensityColor: tone` (`heat` on Today, `glow` on Stats), and front/back labels. The state is `{ '<region>-left': {intensity, selected:true}, ... }`; intensities must be whole numbers 0-10 (the library throws otherwise). `selected:true` gives the lit glow.
 
 - **Colour encoding:** `enc(g, sets) = 1 + g*2 + (sets>=4 ? 1 : 0)` puts the group and a shade into the library's single intensity number, and `heat(i)` decodes it to a CSS colour (`color-mix` with `--mus` for the light shade). When two muscles share a region, the one with the most sets decides its colour.
-- **`RG`** maps each app muscle to library region base names, and `bodyState()` adds `-left`/`-right`. `CENTRAL = ['spine','nape']` have no sides. Names starting with `@` are virtual regions made by splitting (below).
+- **Two maps, one builder:** `regionState(totals, code)` turns `{muscle: sets}` into library state (adding `-left`/`-right`) and fills `VR`. Today uses `bodyState()` (ticked items, `enc`/`heat`), Stats uses `statsState()` (this week, `glow`). `mount()` picks by `view` and sets `tone`, which `paintSplits()` also uses.
+- **`RG`** maps each app muscle to library region base names, and `regionState()` adds `-left`/`-right`. `CENTRAL = ['spine','nape']` have no sides. Names starting with `@` are virtual regions made by splitting (below).
 - **Region names don't match the anatomy drawn.** Every entry in `RG` was settled by rendering regions one at a time and by the user's annotated screenshots. The surprising ones, which are correct:
   - Rear Delt = `deltoid-rear` + `lats-upper` (the visible rear-delt "wing" is drawn as lats-upper).
   - Traps = `traps-upper` + `shoulder-front` (`shoulder-front` is the front view of the upper trap).
@@ -167,6 +173,8 @@ python3 tests/test_muscle_counts.py      # lit shapes per muscle (add --shots to
 python3 tests/test_splits.py             # Front/Lateral Delt, kneecap and triceps-sliver splits
 python3 tests/test_flows.py              # begin/pause/resume/discard/save/delete-save, legend, stale workout,
                                          # drag, day editor, backup export/import, stats, rest day
+python3 tests/test_stats.py              # this week's totals, goal rings, hold to edit a goal, heatmap and year,
+                                         # goals in backups and in data saved before goals existed
 python3 tests/screenshots.py             # dark+light phone screenshots of every screen + contact sheets
 ```
 
@@ -176,20 +184,20 @@ python3 tests/screenshots.py             # dark+light phone screenshots of every
 
 ## Release and deploy
 
-The app is hosted on GitHub Pages: https://thatcanadiankid.github.io/Liftlogs/ (repo `ThatCanadiankid/Liftlogs`, which is public).
+The app is hosted on GitHub Pages from the `main` branch (Settings → Pages → Source: Deploy from a branch, `main`, `/ (root)`). The repo `ThatCanadiankid/Liftlogs` is public. The app is at https://thatcanadiankid.github.io/Liftlogs/app/; the repo root shows the README. The user chose this over a GitHub Actions deploy, and the Actions workflow was removed.
 
 1. Run `python3 tests/run_all.py` (all must pass) and `python3 tests/screenshots.py` (look at the images).
-2. Merge into `main`. `.github/workflows/pages.yml` runs on every push to `main` that touches `app/**` or the workflow (or by hand from the Actions tab). It copies `app/` to `_site/`, appends the short commit hash to `VERSION` in the published `sw.js` only (for example `liftlog-v13-1e7e93e`), and deploys with `actions/deploy-pages`. The repo's `sw.js` is not changed. The repo's Pages source must be set to "GitHub Actions"; with "Deploy from a branch", Pages shows the README instead.
-3. The user then opens the app on the phone twice: the first open installs the new service worker, the second loads it. A new icon may need the app to be removed and reinstalled. Data is never affected, as long as the origin and path stay the same.
-4. If you add a file to `app/`, add it to `FILES` in `sw.js`. If any listed file is missing, the service worker install fails and phones silently keep the old version.
-5. `python3 tools/release.py` is optional for Pages. It bumps the readable `VERSION` number in `app/sw.js` (for example `liftlog-v13` to `liftlog-v14`) and writes `dist/lift-log-app.zip` (the contents of `app/`) and `dist/lift-log-standalone.html` (everything inlined into one file). `--no-bump` builds `dist/` only.
+2. Run `python3 tools/release.py`. It bumps `VERSION` in `app/sw.js` (for example `liftlog-v13` to `liftlog-v14`), then writes `dist/lift-log-app.zip` (the contents of `app/`) and `dist/lift-log-standalone.html` (everything inlined into one file). Commit the bumped `sw.js` with the change. `--no-bump` builds `dist/` only.
+3. Merge into `main`. Pages publishes it within about a minute ("pages build and deployment" on the Actions tab).
+4. The user then opens the app on the phone twice: the first open installs the new service worker, the second loads it. A new icon may need the app to be removed and reinstalled. Data is never affected, as long as the origin and path stay the same.
+5. If you add a file to `app/`, add it to `FILES` in `sw.js`. If any listed file is missing, the service worker install fails and phones silently keep the old version.
 
 **Pages specifics:**
 - Pages sends `Cache-Control: max-age=600`, so `sw.js` installs with `cache: 'reload'` requests to skip the browser's HTTP cache. Without that, a phone that updated within 10 minutes of a deploy could store the old `app.js` under the new version and stay stuck until the next deploy (this was reproduced, then fixed).
-- All paths in `app/` must stay relative (`styles.css`, not `/styles.css`), because the site lives under `/Liftlogs/`.
+- All paths in `app/` must stay relative (`styles.css`, not `/styles.css`), because the site lives under `/Liftlogs/app/`.
 - Every Pages site under `thatcanadiankid.github.io` shares one origin, so they share localStorage. Lift Log only uses `liftlog.v1`.
 
-**History of hosting:** before this repo, the app was self-hosted with Caddy as a single inlined `index.html` (like today's `dist/lift-log-standalone.html`), with service-worker versions up to `liftlog-v12`. This repo's first version is `liftlog-v13`. Moving to GitHub Pages changed the origin, so data does not carry over by itself: the user exports a backup from the old Caddy address and imports it on Pages (the README explains this).
+**History of hosting:** before this repo, the app was self-hosted with Caddy as a single inlined `index.html` (like today's `dist/lift-log-standalone.html`), with service-worker versions up to `liftlog-v12`. This repo's first version is `liftlog-v13`. Moving to GitHub Pages changed the origin, so data didn't carry over by itself (export a backup from the old address, import it on Pages).
 
 The standalone single file is the fallback for running without a website: it can be opened straight from Android's Files app in Chrome. Storage there is less reliable, so the user should export backups often.
 
@@ -207,11 +215,12 @@ This is an earlier variant of the same app, published as a claude.ai artifact. I
 6. **Visual redesign ("plate rack"):** Push/Pull/Legs/Core colours, Archivo, the floating dock, the stage panel, the legend strip, the new icon, and SVG illustrations in place of emoji. A regression made the backup control nearly invisible; it was restored as a clear row. The drag animation was rebuilt as a pick-up and put-down.
 7. **Further muscle changes:** Lower Back moved to Pull. Kneecaps were tied to Quads and the knee slivers to Calves. The elbow and the thin outer arm sliver were tied to Triceps.
 8. **Repo restructure:** the code was split into readable files (`index.html`, `styles.css`, `app.js`, `vendor/`, `fonts/`) with a release script and a test suite, ready for Claude Code.
-9. **GitHub Pages:** hosting moved from Caddy to GitHub Pages, published by a workflow. A cleanup pass merged the three split functions into the `SPLITS` table, removed the artifact variant's cloud-sync leftovers and tidied the CSS with no visual change. `sw.js` now skips the HTTP cache when installing.
+9. **GitHub Pages:** hosting moved from Caddy to GitHub Pages (first through an Actions workflow, then, by the user's choice, straight from the `main` branch with the app under `/app/`). A cleanup pass merged the three split functions into the `SPLITS` table, removed the artifact variant's cloud-sync leftovers and tidied the CSS with no visual change. `sw.js` now skips the HTTP cache when installing.
+10. **Stats page:** the body map of this week's sets in one colour, the goal rings with hold-to-edit goals (new `goals` field), and the month heatmap that expands to the year. `regionState()` now builds the map state for both Today and Stats.
 
 ## Ideas the user may ask for next (not built)
 
-- **Stats page:** sets per muscle group per week from `logs` (the `week` and `setsByMuscle` fields are there for this), trends, and streaks. Use the group colours.
+- **More stats:** past weeks (swipe back a week), trends over time, streaks, per-group totals.
 - **Per-set logging:** weight and reps per set, which would need a data-model migration.
 - Exercise history and personal records.
 - Rest timer.

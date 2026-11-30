@@ -6,13 +6,12 @@ A workout checklist for your phone. Plan your week, tick off exercises as you go
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screens-dark.png" />
-  <img src="docs/screens-light.png" alt="Lift Log screens: a workout in progress with the body map lit, the weekly plan, the day editor, and a rest day" />
+  <img src="docs/screens-light.png" alt="Lift Log screens: a workout in progress with the body map lit, the Stats page with this week's sets per muscle, the weekly plan, and a rest day" />
 </picture>
 
 ## Contents
 
 - [Install it on your phone](#install-it-on-your-phone)
-- [Moving over from the old server](#moving-over-from-the-old-server)
 - [How to use it](#how-to-use-it)
 - [Where your data lives](#where-your-data-lives)
 - [How the site is published](#how-the-site-is-published)
@@ -23,7 +22,7 @@ A workout checklist for your phone. Plan your week, tick off exercises as you go
 
 ## Install it on your phone
 
-**Android (Chrome):** open https://thatcanadiankid.github.io/Liftlogs/, tap the **⋮** menu, then **Add to Home screen** (or **Install app**). It opens full-screen from its own icon, with no browser bars, and works with no signal once it has loaded once.
+**Android (Chrome):** open https://thatcanadiankid.github.io/Liftlogs/app/, tap the **⋮** menu, then **Add to Home screen** (or **Install app**). It opens full-screen from its own icon, with no browser bars, and works with no signal once it has loaded once.
 
 **iPhone (Safari):** open the same address, tap **Share**, then **Add to Home Screen**. (The app is built and tested for Android Chrome; iPhone should work but hasn't been checked on a real device.)
 
@@ -56,7 +55,14 @@ The bottom dock has three tabs: **Edit** (left), **Today** (centre) and **Stats*
 
 ### Stats
 
-For now this only shows how many workouts you've saved. Every saved workout already records its sets per muscle group, ready for weekly charts.
+Stats covers **this week**, Monday to Sunday (the same weeks as the plan), and counts saved workouts only. A workout that's still in progress or paused shows up once you save it.
+
+- **Body map:** every muscle you've trained this week lights up in one colour (white in dark mode, black in light mode). The closer a muscle is to its weekly goal, the brighter it gets; it's fully lit once the goal is met. The line under the map gives the week's total sets and workouts.
+- **Sets per muscle:** a row of circles, one per muscle, grouped Push, Pull, Legs, Core in their colours. Swipe sideways to see them all. Each shows this week's sets out of the goal (for example `6/10`), and its edge fills as you get closer. When you reach the goal, the circle gets a tick badge.
+- **Changing a goal:** hold a circle for about half a second (the phone gives a little buzz). Set the number with **−** and **+** or type it, then **Save**. Every muscle starts at 10 sets a week; goals go from 1 to 50. A short tap just reminds you to hold.
+- **Calendar:** this month, with each day you saved a workout shaded by how many sets you did (darker or lighter steps for under 10, 10 to 19, 20 to 29, and 30 or more). Today has an outline. Tap the calendar to see the whole year as twelve small months; tap again to go back.
+
+Goals are saved with the rest of your data and are included in backups. Backups made before Stats existed still import fine; every goal just starts at 10.
 
 ### Muscle groups
 
@@ -78,14 +84,11 @@ For now this only shows how many workouts you've saved. Every saved workout alre
 
 ## How the site is published
 
-The site is published by a GitHub Actions workflow, [`.github/workflows/pages.yml`](.github/workflows/pages.yml):
+GitHub Pages serves this repository straight from the `main` branch (**Settings → Pages → Build and deployment → Source: Deploy from a branch**, branch `main`, folder `/ (root)`). There's no build step:
 
-- It runs whenever a change to anything in `app/` (or to the workflow itself) lands on the `main` branch. You can also run it by hand from the **Actions** tab → **Deploy app to GitHub Pages** → **Run workflow**.
-- It copies `app/` as-is (there's no build step) and publishes it. A deploy takes about a minute; progress shows on the **Actions** tab.
-- In the published copy, it adds the commit's short hash to the service-worker version (for example `liftlog-v13-1e7e93e`). That's what tells installed phones there's a new version, so every deploy reaches them. The `sw.js` in the repo isn't changed.
-- Changes outside `app/` (like this README) don't redeploy the site.
-
-**One-time setup** (already needed once for the site to appear): repo **Settings → Pages → Build and deployment → Source: GitHub Actions**. If Source is set to "Deploy from a branch" instead, GitHub shows this README at the site address instead of the app.
+- The app is the `app/` folder, so it lives at https://thatcanadiankid.github.io/Liftlogs/app/. The bare https://thatcanadiankid.github.io/Liftlogs/ shows this README.
+- Anything merged into `main` is live about a minute later. Progress shows on the **Actions** tab as "pages build and deployment".
+- **Phones only update when the version in `app/sw.js` changes.** The app keeps its own copy of its files for offline use and only downloads new ones when `VERSION` in `app/sw.js` is different. So every change to `app/` must come with a version bump: run `python3 tools/release.py` before merging (see [Making a change and publishing it](#making-a-change-and-publishing-it)).
 
 ## Getting an update onto your phone
 
@@ -98,13 +101,11 @@ A new home-screen icon or app name may only show up after removing the app from 
 
 ## Troubleshooting
 
-**The site shows this README instead of the app.** Pages is set to deploy from a branch. Change **Settings → Pages → Source** to **GitHub Actions**, then rerun the workflow from the Actions tab.
+**The site shows this README instead of the app.** The app is one folder down: https://thatcanadiankid.github.io/Liftlogs/app/.
 
-**The deploy failed.** Open the failed run on the **Actions** tab. A failure at the "Deploy" step usually means the Pages source isn't set to GitHub Actions (see above), or that the change was pushed to a branch other than `main`.
+**My phone still shows the old version.** Check that the change was merged into `main` and that the "pages build and deployment" run on the **Actions** tab has finished. Check that `VERSION` in `app/sw.js` changed in that merge; if it didn't, phones keep the old copy (run `python3 tools/release.py` and merge again). Then open the app, close it fully, and open it again.
 
-**My phone still shows the old version.** Check on the Actions tab that the deploy finished. Then open the app, close it fully, and open it again. If it's still old, open the site in a normal Chrome tab and pull down to refresh, then reopen the app.
-
-**My workouts are missing.** First check you're in the GitHub Pages app and not the old Caddy one (see [Moving over](#moving-over-from-the-old-server)). If the site's data was cleared, import your most recent backup.
+**My workouts are missing.** Make sure you opened the app from the same address as before: data belongs to the address. If the site's data was cleared, import your most recent backup.
 
 **Can I use it without internet?** Yes, once it has loaded once. For a copy that doesn't need the website at all, see the standalone file in [Building a release](#building-a-release).
 
@@ -124,9 +125,8 @@ app/                      Everything the website serves (published as-is)
   vendor/                 @emmorts/body-muscles (the body map library, minified; never edit)
   fonts/                  Archivo variable font
   icon-*.png, apple-touch-icon.png
-.github/workflows/pages.yml   Publishes app/ to GitHub Pages
 tests/                    Playwright tests and the screenshot tool
-tools/release.py          Bumps the version label and builds dist/ (standalone file + zip)
+tools/release.py          Bumps the service-worker version (needed for every release) and builds dist/
 tools/make_icons.py       Redraws the app icons
 docs/                     Images for this README
 reference/                An older variant of the app, kept for reference only
@@ -163,7 +163,7 @@ python3 tests/run_all.py
 python3 tests/screenshots.py
 ```
 
-- `run_all.py` runs every test twice, against `app/` and against the standalone file. It covers the workout flow (begin, pause, resume, save, discard, delete), the progress strip, dragging days, the day editor, backup and restore, Stats, rest days, and how many body-map shapes light up for each muscle.
+- `run_all.py` runs every test twice, against `app/` and against the standalone file. It covers the workout flow (begin, pause, resume, save, discard, delete), the progress strip, dragging days, the day editor, backup and restore, rest days, how many body-map shapes light up for each muscle, and the Stats page (this week's totals, goal rings and holding them to edit, the calendar and its year view, goals in backups).
 - `screenshots.py` saves phone-sized screenshots of every screen, dark and light, to `tests/shots/` (plus contact sheets `sheet-dark.png` and `sheet-light.png`). Look through them after any visual change.
 - The tests work on any day of the week; the test plan is placed relative to today.
 
@@ -179,7 +179,8 @@ Settings are in `.prettierrc.json`; `.prettierignore` keeps the minified library
 
 1. Make the change on a branch and run `python3 tests/run_all.py` (everything must pass) and `python3 tests/screenshots.py` (look at the screenshots).
 2. If you add a file to `app/`, also add it to the `FILES` list in `app/sw.js`. If a listed file is missing, phones silently keep the old version.
-3. Merge into `main`. The workflow publishes the site; then [get the update onto your phone](#getting-an-update-onto-your-phone).
+3. Run `python3 tools/release.py` to bump the version, and commit the changed `app/sw.js` with the rest.
+4. Merge into `main`. Pages publishes it within a minute or so; then [get the update onto your phone](#getting-an-update-onto-your-phone).
 
 ### Building a release
 
@@ -187,12 +188,12 @@ Settings are in `.prettierrc.json`; `.prettierignore` keeps the minified library
 python3 tools/release.py
 ```
 
-This bumps the version label in `app/sw.js` (for example `liftlog-v13` → `liftlog-v14`) and writes two files to `dist/`:
+This bumps the version in `app/sw.js` (for example `liftlog-v13` → `liftlog-v14`), which is what makes installed phones download the new files, and writes two files to `dist/`:
 
 - `lift-log-standalone.html`: the whole app in one file. It can be opened straight from Android's Files app in Chrome, with no website at all. Storage there is less reliable, so export backups often if you use it.
 - `lift-log-app.zip`: the contents of `app/`, for hosting it anywhere else.
 
-GitHub Pages doesn't need this step, since every deploy is versioned automatically. Use `--no-bump` to build `dist/` without changing the version.
+Use `--no-bump` to build `dist/` without changing the version. `dist/` isn't committed.
 
 ### Working with Claude Code
 

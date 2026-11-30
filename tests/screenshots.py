@@ -4,7 +4,7 @@ Look at them after any visual change. Also writes contact sheets (tests/shots/sh
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from playwright.sync_api import sync_playwright
-from helpers import APP, PHONE, SHOTS, begin, ex, plan_with, seed, serve, today_dow
+from helpers import APP, PHONE, SHOTS, begin, ex, history, plan_with, seed, serve, today_dow
 
 PLAN = plan_with([ex(1, 'Bench Press', 'Chest', 4), ex(2, 'Overhead Press', 'Front Delt', 3), ex(3, 'Pull-Up', 'Lats', 4),
                   ex(4, 'Barbell Curl', 'Biceps', 3), ex(5, 'Back Squat', 'Quads', 4), ex(6, 'Cable Crunch', 'Abs', 3)],
@@ -32,8 +32,12 @@ def shoot(url, scheme):
         pg.click('nav [data-v=edit]'); sh('07-edit-plan')
         pg.evaluate('scrollTo(0,99999)'); pg.click('details.bk summary'); pg.evaluate('scrollTo(0,99999)'); sh('08-edit-backup')
         top(); pg.click('[data-a=open][data-day="%d"]' % today_dow()); pg.click('.ex[data-id=e3]'); sh('09-day-editor')
-        pg.click('[data-a=back]'); pg.click('nav [data-v=stats]'); sh('10-stats')
-        seed(pg, {str(i): [] for i in range(7)}); pg.click('nav [data-v=home]'); sh('11-rest-day')
+        pg.click('[data-a=back]'); seed(pg, PLAN, logs=history()); pg.click('nav [data-v=stats]'); pg.wait_for_timeout(600); sh('10-stats')
+        pg.evaluate('scrollTo(0,520)'); sh('11-stats-month')
+        pg.click('.hm'); pg.wait_for_timeout(300); pg.evaluate('scrollTo(0,99999)'); sh('12-stats-year')
+        pg.locator('.ring[data-m="Lats"]').scroll_into_view_if_needed(); bx = pg.locator('.ring[data-m="Lats"]').bounding_box()
+        pg.mouse.move(bx['x'] + 39, bx['y'] + 30); pg.mouse.down(); pg.wait_for_timeout(600); pg.mouse.up(); sh('13-goal-dialog')
+        seed(pg, {str(i): [] for i in range(7)}); pg.click('nav [data-v=home]'); sh('14-rest-day')
         b.close()
     return names
 

@@ -7,9 +7,9 @@
  *   4. Today screen (rest day, rows, Push/Pull/Legs/Core legend, home, paint)
  *   5. Workout actions (begin, tog, finish, delSave, pause, ask dialog, discard)
  *   6. Backup and restore (BK markup, exportData, importData)
- *   7. Edit plan and day editor (planView, dayView) and Stats (stats)
+ *   7. Edit plan and day editor (planView, dayView) and Stats (stats, goal rings, heatmap)
  *   8. Render and event handlers (render, click, input, change)
- *   9. Drag a workout day onto a rest day
+ *   9. Drag a workout day onto a rest day; hold a goal ring to edit it
  *  10. Startup (stale workout clean-up, first render, storage persistence, service worker)
  * Views are re-rendered as HTML strings into <main id="app">; clicks are routed by data-a attributes.
  */
@@ -123,10 +123,19 @@ S = S || {
     ])
   }
 };
-const fixPlan = () => {
+/* Fill in anything an older save or backup lacks: all seven plan days, and the goals map (added with Stats). */
+const fixState = () => {
   for (let i = 0; i < 7; i++) S.plan[i] = S.plan[i] || [];
+  if (!S.goals || typeof S.goals !== 'object') S.goals = {};
 };
-fixPlan();
+fixState();
+const GOAL = 10; // default weekly set goal per muscle
+const goal = m => (S.goals[m] > 0 ? S.goals[m] : GOAL);
+// A goal typed or stepped in the dialog: whole sets, 1 to 50; anything unreadable falls back to `def`.
+const goalIn = (v, def) => {
+  const n = parseInt(v, 10);
+  return Number.isFinite(n) ? Math.max(1, Math.min(50, n)) : def;
+};
 function save() {
   try {
     localStorage.setItem(LS, JSON.stringify(S));
@@ -177,38 +186,49 @@ const SPLITS = [
   { region: 'biceps', n: 3, take: 2, cls: 'ts' } // thin outer sliver = Triceps; the rest stays Biceps
 ];
 let chart = null,
-  VR = {}; // paint value per split class, e.g. { fd: 2 }, set by bodyState()
-function bodyState() {
-  const A = S.active,
-    st = {},
-    t = {},
+  VR = {}, // paint value per split class, e.g. { fd: 2 }, set by regionState()
+  tone = null; // colour function of the map on screen: heat (Today) or glow (Stats)
+/* Turn per-muscle set totals into the library's state. code(muscle, sets) gives each region's intensity;
+   when muscles share a region, the one with the most sets decides it. Also fills VR for the split clones. */
+function regionState(t, code) {
+  const st = {},
     reg = {};
   VR = {};
-  if (!A) return st;
-  A.items.forEach(x => {
-    if (x.done) t[x.muscle] = (t[x.muscle] || 0) + x.sets;
-  });
   for (const m in t) {
-    const s = Math.max(1, t[m]),
-      g = gi(m);
+    const s = t[m];
     for (const b of RG[m] || []) {
       for (const id of b[0] === '@' || CENTRAL.includes(b) ? [b] : [b + '-left', b + '-right']) {
-        const r = reg[id] || (reg[id] = { s: 0, g: g, top: 0 });
+        const r = reg[id] || (reg[id] = { s: 0, m, top: 0 });
         r.s += s;
         if (s > r.top) {
           r.top = s;
-          r.g = g;
+          r.m = m;
         }
       }
     }
   }
   for (const id in reg) {
-    const i = enc(reg[id].g, reg[id].s);
+    const i = code(reg[id].m, reg[id].s);
     if (id[0] === '@') VR[id.slice(1)] = i;
     else st[id] = { intensity: i, selected: true };
   }
   return st;
 }
+/* Today: the ticked exercises, coloured by group (enc/heat). */
+function bodyState() {
+  const t = {};
+  if (S.active)
+    S.active.items.forEach(x => {
+      if (x.done) t[x.muscle] = (t[x.muscle] || 0) + x.sets;
+    });
+  for (const m in t) t[m] = Math.max(1, t[m]);
+  return regionState(t, (m, s) => enc(gi(m), s));
+}
+/* Stats: this week's sets in one colour, brighter as each muscle nears its goal (LV steps, full at the goal). */
+const LV = 10; // the library takes intensities 0-10
+const statsState = wk => regionState(wk, (m, s) => Math.max(1, Math.min(LV, Math.ceil((LV * s) / goal(m)))));
+const glow = i =>
+  i > 0 ? `color-mix(in srgb,var(--ink) ${Math.round(14 + (76 * i) / LV)}%,var(--mus))` : 'var(--mus)';
 const heat = i => {
   if (!(i > 0)) return 'var(--mus)';
   const g = Math.min(3, Math.floor((i - 1) / 2));
@@ -217,14 +237,16 @@ const heat = i => {
 function mount() {
   const el = document.getElementById('bm');
   if (!el || !window.BodyMuscles) return;
+  const st = view === 'stats';
+  tone = st ? glow : heat;
   try {
     const { BodyChart, ViewSide } = BodyMuscles;
     chart = new BodyChart(el, {
       view: ViewSide.BOTH,
-      bodyState: bodyState(),
+      bodyState: st ? statsState(weekSets()) : bodyState(),
       interactive: false,
-      intensityColor: heat,
-      ariaLabel: 'Muscle map, front and back',
+      intensityColor: tone,
+      ariaLabel: st ? 'Muscle map, sets this week' : 'Muscle map, front and back',
       showViewLabel: true,
       labels: { viewLabel: v => (v === ViewSide.FRONT ? 'Front' : 'Back') }
     });
@@ -273,7 +295,7 @@ function paintSplits() {
       const o = c.previousElementSibling;
       if (!o) return;
       c.style.cssText = o.style.cssText;
-      c.style.fill = heat(v);
+      c.style.fill = tone(v);
       if (v > 0) {
         c.style.stroke = 'var(--bm-region-stroke-selected)';
         c.style.strokeWidth = 'var(--bm-region-stroke-width-selected)';
@@ -431,10 +453,11 @@ function pause() {
   toast('Workout paused');
   render();
 }
-function ask(title, msg, btns) {
+/* `extra` is optional HTML shown above the buttons. Returns the overlay so callers can read inputs in it. */
+function ask(title, msg, btns, extra = '') {
   const o = document.createElement('div');
   o.className = 'ov';
-  o.innerHTML = `<div class="dlg" role="dialog" aria-modal="true"><h2>${title}</h2><p class="sub">${msg}</p><div class="dbtn"></div></div>`;
+  o.innerHTML = `<div class="dlg" role="dialog" aria-modal="true"><h2>${title}</h2><p class="sub">${msg}</p>${extra}<div class="dbtn"></div></div>`;
   const c = o.querySelector('.dbtn');
   btns.forEach(b => {
     const x = document.createElement('button');
@@ -455,6 +478,7 @@ function ask(title, msg, btns) {
     if (ev.target === o) o.remove();
   });
   document.body.appendChild(o);
+  return o;
 }
 function discard() {
   const k = S.active.date;
@@ -503,8 +527,8 @@ function importData(file) {
           t: 'Restore',
           k: 'pri',
           f: () => {
-            S = { pm: Date.now(), logs: d.logs, active: d.active || null, plan: d.plan };
-            fixPlan();
+            S = { pm: Date.now(), logs: d.logs, active: d.active || null, plan: d.plan, goals: d.goals };
+            fixState();
             save();
             toast('Backup restored');
             render();
@@ -522,7 +546,8 @@ const I = {
   back: '<svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>',
   up: '<svg viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></svg>',
   down: '<svg viewBox="0 0 24 24"><path d="M12 5v14M6 13l6 6 6-6"/></svg>',
-  plus: '<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>'
+  plus: '<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>',
+  minus: '<svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg>'
 };
 const GRIP =
   '<svg viewBox="0 0 14 22" aria-hidden="true"><circle cx="3.5" cy="4" r="1.8"/><circle cx="10.5" cy="4" r="1.8"/><circle cx="3.5" cy="11" r="1.8"/><circle cx="10.5" cy="11" r="1.8"/><circle cx="3.5" cy="18" r="1.8"/><circle cx="10.5" cy="18" r="1.8"/></svg>';
@@ -570,12 +595,106 @@ function dayView() {
     `<button class="btn wide ico" data-a="addex">${I.plus}Add exercise</button>`
   );
 }
-const BARS =
-  '<svg viewBox="0 0 120 84" aria-hidden="true"><rect x="10" y="40" width="20" height="36" rx="6" fill="var(--c0)"/><rect x="36" y="16" width="20" height="60" rx="6" fill="var(--c1)"/><rect x="62" y="30" width="20" height="46" rx="6" fill="var(--c2)"/><rect x="88" y="50" width="20" height="26" rx="6" fill="var(--c3)"/><path d="M4 80h112" stroke="var(--mut)" stroke-width="2" stroke-linecap="round"/></svg>';
-const stats = () => {
-  const n = Object.keys(S.logs).length;
-  return `<div class="hd"><h1>Stats</h1><p class="sub">${n} ${n === 1 ? 'session' : 'sessions'} saved</p></div><div class="empty">${BARS}<h2>Charts are on the way</h2><p class="sub">Every finished workout is saved with its sets per muscle group, ready for weekly totals.</p></div>`;
+/* Stats: this week (Monday to Sunday, like the plan) and saved workouts only; a workout in progress isn't counted. */
+const dayOf = k => new Date(k + 'T12:00:00');
+const thisWeek = () => {
+  const wk = key(monday(new Date()));
+  return Object.keys(S.logs).filter(k => key(monday(dayOf(k))) === wk);
 };
+function weekSets() {
+  const t = {};
+  thisWeek().forEach(k => {
+    const by = S.logs[k].setsByMuscle || {};
+    for (const m in by) if (by[m] > 0) t[m] = (t[m] || 0) + by[m];
+  });
+  return t;
+}
+const daySets = k =>
+  S.logs[k] ? Object.values(S.logs[k].setsByMuscle || {}).reduce((a, b) => a + (+b || 0), 0) : 0;
+const n2 = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+
+/* A muscle as a ring that fills towards its weekly goal, with a tick badge once the goal is met. */
+function ring(m, s) {
+  const g = goal(m),
+    p = Math.min(100, (100 * s) / g),
+    hit = s >= g;
+  return `<button class="ring${hit ? ' hit' : ''}" data-m="${m}" ${gs(m)} aria-label="${m}: ${s} of ${g} sets this week. Hold to change the goal."><span class="rc"><svg viewBox="0 0 64 64" aria-hidden="true"><circle class="tr" cx="32" cy="32" r="28"/>${p > 0 ? `<circle class="pg" cx="32" cy="32" r="28" pathLength="100" stroke-dasharray="${p.toFixed(1)} 100"/>` : ''}</svg><span class="rv"><b>${s}</b><small>/${g}</small></span>${hit ? `<i class="badge">${CK}</i>` : ''}</span><span class="rn">${m}</span></button>`;
+}
+
+/* Heatmap: one calendar month, shaded by the sets logged each day. Mini months (no numbers) make up the year. */
+const shade = s => (s > 0 ? Math.min(4, 1 + Math.floor(s / 10)) : 0); // under 10, 10-19, 20-29, 30+ sets
+function cal(y, mo, mini) {
+  const first = new Date(y, mo, 1),
+    days = new Date(y, mo + 1, 0).getDate(),
+    now = new Date(),
+    today = key(now);
+  let h = mini ? '' : ['M', 'T', 'W', 'T', 'F', 'S', 'S'].map(c => `<span class="wd">${c}</span>`).join('');
+  for (let i = 0; i < dow(first); i++) h += '<span></span>';
+  for (let d = 1; d <= days; d++) {
+    const dt = new Date(y, mo, d),
+      k = key(dt),
+      s = daySets(k);
+    h += `<span class="c l${shade(s)}${k === today ? ' now' : dt > now ? ' fut' : ''}"${s ? ` title="${n2(s, 'set')}"` : ''}>${mini ? '' : d}</span>`;
+  }
+  return `<div class="cal${mini ? ' mini' : ''}">${h}</div>`;
+}
+let yearOpen = false;
+function heatmap() {
+  const n = new Date(),
+    y = n.getFullYear(),
+    mo = n.getMonth(),
+    ym = key(n).slice(0, 7),
+    inM = Object.keys(S.logs).filter(k => k.startsWith(ym)).length,
+    inY = Object.keys(S.logs).filter(k => k.startsWith(y + '-')).length,
+    mname = i => new Date(y, i, 1).toLocaleDateString(undefined, { month: 'short' });
+  const yr = Array.from(
+    { length: 12 },
+    (_, i) => `<div class="mm${i === mo ? ' cur' : ''}"><small>${mname(i)}</small>${cal(y, i, true)}</div>`
+  ).join('');
+  return `<div class="hm${yearOpen ? ' open' : ''}" data-a="year" role="button" tabindex="0" aria-expanded="${yearOpen}" aria-label="Workouts calendar. Tap to show the ${yearOpen ? 'month' : 'whole year'}.">
+<div class="hmh"><div><h2><span class="vm">${n.toLocaleDateString(undefined, { month: 'long' })}</span><span class="vy">${y}</span></h2><small><span class="vm">${n2(inM, 'workout')} this month</span><span class="vy">${n2(inY, 'workout')} this year</span></small></div><svg class="cv" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></div>
+<div class="fold vm"><div>${cal(y, mo, false)}</div></div><div class="fold vy"><div><div class="yr">${yr}</div></div></div>
+<div class="key"><small>Fewer sets</small>${[0, 1, 2, 3, 4].map(l => `<span class="c l${l}"></span>`).join('')}<small>More</small></div></div>`;
+}
+function stats() {
+  const n = new Date(),
+    mon = monday(n),
+    sun = new Date(mon),
+    wk = weekSets(),
+    total = Object.values(wk).reduce((a, b) => a + b, 0),
+    w = thisWeek().length,
+    md = d => d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+  sun.setDate(mon.getDate() + 6);
+  const rings = GN.map((_, g) =>
+    M.filter(m => gi(m) === g)
+      .map(m => ring(m, wk[m] || 0))
+      .join('')
+  ).join('');
+  return `<div class="hd"><h1>Stats</h1><p class="sub">This week, ${md(mon)} to ${md(sun)}</p></div>
+<div class="stage"><div id="bm" class="bm"></div><div class="pr">${total ? `${n2(total, 'set')} in ${n2(w, 'workout')}` : 'No workouts saved this week yet'}</div></div>
+<div class="sh"><h2>Sets per muscle</h2><small>Hold one to set a goal</small></div><div class="rings">${rings}</div>
+${heatmap()}`;
+}
+function goalDialog(m) {
+  const o = ask(
+    `Weekly goal for ${m}`,
+    'How many sets a week you’re aiming for.',
+    [
+      {
+        t: 'Save',
+        k: 'pri',
+        f: () => {
+          S.goals[m] = goalIn(o.querySelector('#gv').value, goal(m));
+          save();
+          render();
+          toast(`${m}: ${n2(S.goals[m], 'set')} a week`);
+        }
+      },
+      { t: 'Cancel', k: 'txt' }
+    ],
+    `<div class="step" ${gs(m)}><button class="btn alt" data-a="gstep" data-d="-1" aria-label="One set fewer">${I.minus}</button><input id="gv" type="number" inputmode="numeric" min="1" max="50" value="${goal(m)}" aria-label="Sets per week"><button class="btn alt" data-a="gstep" data-d="1" aria-label="One set more">${I.plus}</button></div>`
+  );
+}
 
 /* ---------- 8. Render and event handlers ---------- */
 function render() {
@@ -676,6 +795,20 @@ document.addEventListener('click', ev => {
   } else if (a === 'addex') newEx();
   else if (a === 'exp') exportData();
   else if (a === 'imp') document.getElementById('imp').click();
+  else if (a === 'gstep') {
+    const i = t.parentNode.querySelector('input');
+    i.value = goalIn(goalIn(i.value, GOAL) + +t.dataset.d, GOAL);
+  } else if (a === 'year') {
+    yearOpen = !yearOpen;
+    t.classList.toggle('open', yearOpen);
+    t.setAttribute('aria-expanded', yearOpen);
+  }
+});
+document.addEventListener('keydown', ev => {
+  if ((ev.key === 'Enter' || ev.key === ' ') && ev.target.dataset && ev.target.dataset.a === 'year') {
+    ev.preventDefault();
+    ev.target.click();
+  }
 });
 document.addEventListener('input', ev => {
   const f = ev.target.dataset.f;
@@ -802,6 +935,56 @@ function endDrag() {
 }
 addEventListener('pointerup', endDrag);
 addEventListener('pointercancel', endDrag);
+
+/* Hold a ring for 450 ms to edit its goal. Moving (scrolling the row) cancels; a short tap shows a hint. */
+let lp = null;
+const lpStop = () => {
+  if (!lp) return;
+  clearTimeout(lp.t);
+  lp.r.classList.remove('press');
+};
+document.addEventListener('pointerdown', ev => {
+  const r = ev.target.closest && ev.target.closest('.ring');
+  lpStop();
+  lp = null;
+  if (!r) return;
+  r.classList.add('press');
+  lp = {
+    r,
+    x: ev.clientX,
+    y: ev.clientY,
+    t: setTimeout(() => {
+      lp.fired = true;
+      lpStop();
+      vib(12);
+      goalDialog(r.dataset.m);
+    }, 450)
+  };
+});
+addEventListener('pointermove', ev => {
+  if (lp && !lp.fired && Math.hypot(ev.clientX - lp.x, ev.clientY - lp.y) > 10) lpStop();
+});
+// Lifting the finger after a hold can send a click to whatever is now under it (the new dialog's backdrop or
+// one of its buttons), so swallow that one click if it comes straight away.
+const swallow = ev => {
+  ev.stopPropagation();
+  ev.preventDefault();
+  removeEventListener('click', swallow, true);
+};
+addEventListener('pointerup', () => {
+  if (lp && lp.fired) {
+    addEventListener('click', swallow, true);
+    setTimeout(() => removeEventListener('click', swallow, true), 300);
+  }
+  lpStop();
+});
+addEventListener('pointercancel', lpStop);
+document.addEventListener('click', ev => {
+  if (ev.target.closest('.ring')) toast('Hold a muscle to change its goal');
+});
+document.addEventListener('contextmenu', ev => {
+  if (ev.target.closest && ev.target.closest('.ring')) ev.preventDefault();
+});
 
 /* ---------- 10. Startup ---------- */
 if (S.active && S.active.date !== key(new Date())) finish(true);

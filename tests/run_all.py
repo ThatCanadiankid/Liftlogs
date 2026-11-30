@@ -7,9 +7,10 @@ import os, sys, tempfile
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'tools'))
 from helpers import APP, serve
-import release, test_flows, test_muscle_counts, test_splits
+import release, test_flows, test_muscle_counts, test_splits, test_stats
 
-TESTS = [('muscle counts', test_muscle_counts.run), ('region splits', test_splits.run), ('flows', test_flows.run)]
+TESTS = [('muscle counts', test_muscle_counts.run), ('region splits', test_splits.run), ('flows', test_flows.run),
+         ('stats', test_stats.run)]
 
 
 def suite(label, root):
