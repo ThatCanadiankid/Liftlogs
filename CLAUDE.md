@@ -13,7 +13,8 @@ The app was built in a long chat session before this repo existed. This file cap
 5. **No frameworks, build tools, or CDN dependencies in `app/`.** The app must work offline once installed. Third-party code goes in `app/vendor/` with its licence, and gets added to the `FILES` list in `app/sw.js`.
 6. **Look at it on a phone screen.** Check changes at 390x844 in both dark and light themes. `python3 tests/screenshots.py` writes every screen to `tests/shots/`; open the images and look before saying something looks right.
 7. **Be plain and honest with the user.** Say what changed, mention any change in behaviour they didn't ask for, and say what you couldn't verify, such as anything that needs a real phone. Don't claim something works without having run it.
-8. **The user gives feedback with annotated phone screenshots.** They circle things on the body map and describe them loosely, and their messages often have typos. Ask when an annotation is ambiguous. A body-map fix always applies to both left and right sides unless they say otherwise.
+8. **Keep the update summary current.** Work happens on the `dev` branch, and the user releases by merging `dev` into `main` with a pull request. Every change the user will notice gets a line in the top entry of `app/updates.js` (a short title and one plain sentence, in the user's terms) in the same commit. Before adding to it, check whether that entry's `id` is already on `main` (`git show origin/main:app/updates.js`). If it is, that update has been released, so start a new entry above it with the next `id`. Never edit an entry that's on `main`. The app shows the top entry once, in a "What's new" sheet, after it updates.
+9. **The user gives feedback with annotated phone screenshots.** They circle things on the body map and describe them loosely, and their messages often have typos. Ask when an annotation is ambiguous. A body-map fix always applies to both left and right sides unless they say otherwise.
 
 ## Repo layout
 
@@ -22,6 +23,7 @@ app/                      Everything the website serves. Published to GitHub Pag
   index.html              Markup shell: head metas, <main id="app">, #toast, bottom <nav>, script/style tags
   styles.css              All styles. Light tokens in :root, dark tokens in :root[data-theme='dark']
   app.js                  The whole app (about 1000 lines, 10 numbered sections, see its header comment)
+  updates.js              UPDATES: the "What's new" summaries, newest first (see ground rule 8)
   vendor/body-muscles.umd.min.js   @emmorts/body-muscles 2.1.1 (Apache-2.0). Never edit
   fonts/archivo-variable.woff2     Archivo variable subset, axes wght 100-900 and wdth 62-125 (OFL)
   sw.js                   Cache-first service worker. VERSION and FILES list
@@ -48,10 +50,10 @@ Test setup, done once: `pip install -r requirements-dev.txt` then `python3 -m pl
 ## How app.js works
 
 - **Rendering:** each view is an HTML string built by `home()`, `planView()`, `dayView()` or `stats()`, then put into `<main id="app">` by `render()`. `render()` destroys and recreates the body-map chart each time. During a live workout, `paint()` updates the map, the Push/Pull/Legs/Core strip and the progress text in place without a full re-render.
-- **Events:** one delegated `click` listener routes on `data-a` attributes (`nav, begin, resume, delsave, fin, tog, add, open, back, sel, up, down, del, addex, exp, imp, gstep, year, theme, aux, pickm`). One `input` listener handles `data-f` fields (`s` = sets in a live workout; `name`, `sets` in the day editor). Dragging uses pointer events on `[data-drag]` handles.
+- **Events:** one delegated `click` listener routes on `data-a` attributes (`nav, begin, resume, delsave, fin, tog, add, open, back, sel, up, down, del, addex, exp, imp, gstep, year, theme, aux, pickm, wn, logs, openlog, done`). One `input` listener handles `data-f` fields (`s` = sets in a live workout; `name`, `sets` in the day editor). Dragging uses pointer events on `[data-drag]` handles.
 - **Dialogs:** `ask(title, msg, buttons, extra)`. A button with `c:` needs a second tap and shows that text on the first tap; Discard uses this. `extra` is optional HTML above the buttons (the goal stepper), and `ask` returns the overlay so a button's `f` can read inputs from it.
 - **Long press:** holding a `.ring` for 450 ms opens `goalDialog()`; moving more than 10px cancels (so the row still scrolls). The click that can follow the release is swallowed once (within 300 ms) so it can't hit the new dialog.
-- **Globals:** `S` (state), `view` (`home|edit|stats`), `editDay` (0-6 or null), `cur` (expanded exercise id), `dr` (drag state), `lp` (long-press state), `yearOpen` (heatmap shows the year), `chart`, `tone` (the map's colour function), `theme` (`system|light|dark`) and `VR` (paint values for the split regions, keyed by clone class).
+- **Globals:** `S` (state), `view` (`home|edit|stats`), `editDay` (0-6 or null), `editLog` (null, `'pick'` for the saved-workouts list, or the date key of the saved workout being edited), `advOpen`, `cur` (expanded exercise id), `dr` (drag state), `lp` (long-press state), `yearOpen` (heatmap shows the year), `chart`, `tone` (the map's colour function), `theme` (`system|light|dark`) and `VR` (paint values for the split regions, keyed by clone class).
 - **Saving:** `save()` writes `S` to localStorage. `savePlan()` also stamps `S.pm`; call it after any plan edit. (The artifact variant's cloud-sync code, `col` and `sync()`, was removed from this app.)
 - **Days:** day indexes are Monday = 0 to Sunday = 6 (`dow()`). Dates are local `YYYY-MM-DD` strings (`key()`).
 
@@ -73,7 +75,7 @@ S = {
 - A fresh install seeds a sample plan (Mon/Wed/Fri). `fixState()` runs on load and after import: it makes sure plan keys 0-6 exist and that `goals` is an object, so saves and backups from before Stats still load. `goal(m)` reads a goal with the default.
 - If `active.date` isn't today when the app loads, the workout is finished quietly: it's saved if anything was ticked, otherwise dropped.
 - **Auxiliary muscles** (requested 2026-11-30): `muscle` is the exercise's main muscle, and the optional `aux` array lists auxiliary muscles (never the main one; `auxOf(x)` reads it safely, so older data without `aux` works). `muscleSets(items)` gives the main muscle the full sets and each auxiliary muscle `AUX` (0.5) of them: the user's example is 3 sets of close-grip bench = 3 Chest, 1.5 Front Delt, 1.5 Triceps. `setsByMuscle` is saved that way, so it can hold halves. Counts of sets *done* (the "Saved for today" banner, the Stats summary line, the heatmap shading) use `logSets()`, which sums real sets from `exercises`, not `setsByMuscle`. The Push/Pull/Legs/Core strip and the plan mix bar count the main muscle only. The Today map shows auxiliary muscles in a muted shade (details under "Today's colours").
-- `muscle` is one of the 18 names in `M`: Chest, Front Delt, Lateral Delt, Rear Delt, Biceps, Triceps, Forearms, Abs, Obliques, Traps, Upper Back, Lats, Lower Back, Glutes, Quads, Adductors, Hamstrings, Calves.
+- `muscle` is one of the 19 names in `M`: Chest, Front Delt, Lateral Delt, Rear Delt, Biceps, Triceps, Forearms, Abs, Obliques, Traps, Upper Back, Lats, Lower Back, Glutes, Quads, Adductors, Abductors, Hamstrings, Calves. Abductors was added on 2026-12-01; adding a muscle needs no migration (its goal defaults to 10).
 - Stats reads `logs` by date key (`thisWeek()` compares `monday()` of each date), not the stored `week` field.
 
 ## Behaviour (all requested by the user; keep it)
@@ -89,18 +91,22 @@ S = {
 - **Discard:** drops the workout and also deletes any saved log for today, so the Saved banner goes away.
 - **Rest day** (empty plan for today): a sleepy blue plate illustration with floating Zs, plus one of five rotating light-hearted messages. There is no button.
 
+**What's new** (requested 2026-12-01): when the app runs with a top `UPDATES` entry it hasn't shown on this device, it slides up a bottom sheet titled "What's new" with that entry's items (coloured dot, bold title, one-line description) and a "Got it" button. "Got it" or tapping outside closes it and stores the entry's `id` in localStorage `liftlog.seen` (per device, outside `S` and backups). A fresh install (nothing saved under `liftlog.v1`) doesn't get the sheet; it just records the id. An underlined "What's new in this version" link at the very bottom of Edit plan reopens it.
+
 **Toasts:** centred on screen, with a pop-in animation, gone after about 2.2 seconds.
 
 **Edit plan**
 - Seven day cards; today's card has a "Today" tag.
 - Filled days have a dotted drag handle, the exercise names, a Push/Pull/Legs/Core mix bar, and an Edit button.
 - Rest days are dashed and striped, with an "Add workout" button.
-- **Drag a filled day onto a rest day to move it.** The animation was specifically requested as a pick-up and put-down:
+- **Drag a filled day onto a rest day to move it, or onto another filled day to swap the two** (swap requested 2026-12-01; dropping on a filled day used to do nothing). The animation was specifically requested as a pick-up and put-down:
   - On pick-up, the card lifts and scales up with a deeper shadow, and its slot becomes a dashed empty placeholder.
-  - While dragging, the card tilts with horizontal movement, rest days pulse softly, and the hovered rest day gets a solid outline and a glow. On Android, it vibrates on pick-up, on hover and on drop.
-  - On drop, the card slides into its new slot and settles flat, the target day plays a bounce with a ring flash, and the toast "Moved to Tuesday" (or whichever day) appears. Dropping on nothing glides the card back.
-- **Day editor:** opened with Edit or Add workout. There's a back link to all days, and the exercises are listed with numbered discs in their group colour; collapsed rows read "Chest + Front Delt, Triceps, 4 sets". Tapping one expands it to the main muscle, Name, Auxiliary muscles (toggle chips for the other 17 muscles in group order, "count as half a set"), Default sets, and Up / Down / Delete. Picking an auxiliary muscle as the main one removes it from the auxiliary list. **The main muscle is "front and center"** (requested 2026-11-30, and the user asked that it not look like the auxiliary chips): a large button at the top of the open exercise, tinted in the group colour, with a weight-plate disc (`PLATE`), "Main muscle", the name in wide heavy type, a group pill and a chevron. It opens `pickMain()`, a bottom sheet titled "Main muscle" with 18 large tiles (plate disc + name) in two columns under Push/Pull/Legs/Core headings; the current one is filled with its group colour and ticked. Tapping a tile saves and closes; tapping outside closes. "Add exercise" adds a new one and focuses its name. Exercises with an empty name are removed when you leave the day.
-- **Backup & restore:** a collapsible row at the bottom of Edit plan. Export uses the Web Share sheet if available, otherwise downloads `lift-log-backup-YYYY-MM-DD.json`. Import asks for confirmation, then replaces all data. The user once asked for this to be "more discreet". The redesign then made it so faint they thought it was gone, so it's now a clear but quiet full-width row. Keep it findable.
+  - While dragging, the card tilts with horizontal movement, rest days pulse softly, and the hovered day (rest or filled) gets a solid outline and a glow. On Android, it vibrates on pick-up, on hover and on drop.
+  - On drop, the card slides into its new slot and settles flat, the target day plays a bounce with a ring flash, and the toast "Moved to Tuesday" (or whichever day) appears. On a swap, the other workout's card slides into the dragged card's old slot at the same time (`.swapping`), both days bounce, and the toast reads "Swapped Monday and Wednesday". Dropping on nothing glides the card back.
+- **Day editor:** opened with Edit or Add workout. There's a back link to all days, and the exercises are listed with numbered discs in their group colour; collapsed rows read "Chest + Front Delt, Triceps, 4 sets". Tapping one expands it to the main muscle, Name, Auxiliary muscles (toggle chips for the other 18 muscles in group order, "count as half a set"), Default sets, and Up / Down / Delete. Picking an auxiliary muscle as the main one removes it from the auxiliary list. **The main muscle is "front and center"** (requested 2026-11-30, and the user asked that it not look like the auxiliary chips): a large button at the top of the open exercise, tinted in the group colour, with a weight-plate disc (`PLATE`), "Main muscle", the name in wide heavy type, a group pill and a chevron. It opens `pickMain()`, a bottom sheet titled "Main muscle" with 19 large tiles (plate disc + name) in two columns under Push/Pull/Legs/Core headings; the current one is filled with its group colour and ticked. Tapping a tile saves and closes; tapping outside closes. "Add exercise" adds a new one and focuses its name. Exercises with an empty name are removed when you leave the day.
+- **Advanced settings** (requested 2026-12-01): a collapsible row at the bottom of Edit plan (gear icon, like the Backup row), closed by default, holding the theme picker, "Edit a saved workout" and Backup & restore, in that order. Its open state is remembered while the app is open (`advOpen`). Below it sits the "What's new in this version" link.
+- **Edit a saved workout** (requested 2026-12-01; the user's workout from before auxiliary muscles existed needed them added): "Edit a saved workout" opens `logsView()`, every saved workout newest first (day-of-month disc, date, the done exercises, real set total). Tapping one opens the same day editor as a plan day (`dayView()` with `editLog` set to the date key): heading is the weekday with "Saved workout, <date>" below, back link "Saved workouts", and each open exercise also has a Done toggle ("Done: counts in your stats" / "Not done: left out of your stats"); "Sets" replaces "Default sets"; exercises that weren't done are faded and say "not done". Added exercises count as done. Every edit recomputes that log's `setsByMuscle` (`saveCur()`), so Stats follows. The plan is never touched. `curList()`/`setList()`/`saveCur()` make the editor work on either a plan day or a log.
+- **Backup & restore:** a collapsible row inside Advanced settings (it was moved there at the user's request on 2026-12-01; before that it sat directly at the bottom of Edit plan). Export uses the Web Share sheet if available, otherwise downloads `lift-log-backup-YYYY-MM-DD.json`. Import asks for confirmation, then replaces all data. The user once asked for this to be "more discreet". The redesign then made it so faint they thought it was gone, so it's now a clear but quiet full-width row. Keep it findable.
 
 **Stats** (requested 2026-11-30): this week means Monday to Sunday of the current week, and only saved logs count (an active or paused workout doesn't).
 - **Body map** at the top, all in one colour (chalk: `--ink`), brightness by sets relative to each muscle's goal: `statsState()` gives intensity `ceil(10 * sets / goal)` (1-10), and `glow(i)` mixes `--ink` into `--mus` from 14% to 90%. Fully lit = goal met. The line under it gives the week's sets and workouts.
@@ -108,7 +114,7 @@ S = {
 - **Heatmap:** this month's calendar (Monday first), each day shaded in four chalk steps by that day's sets (under 10, 10-19, 20-29, 30+), today outlined, future days faded. Tapping it reveals the year as one GitHub-style grid (`yearGrid()`): a column per week (Monday on top, M/W/F labels, a month label above the week holding each month's 1st), cut into two bands of consecutive weeks so it fits 390px. The user asked for it not to be split per month. Tapping again goes back. The user's words: "a heatmap that shows the days you've logged this month. When clicked, it reveals the year."
 - The user chose: brightness relative to the goal (not a fixed count), default goal 10 sets.
 
-**Theme:** a System / Light / Dark picker sits on Edit plan, above Backup & restore (requested 2026-11-30; System is the default and follows the phone). The choice is stored per device in localStorage key `liftlog.theme`, outside `S` and backups. A small script in `index.html`'s head sets `data-theme="dark|light"` on `<html>` before the first paint; `applyTheme()` in `app.js` applies the same rule, follows OS changes while on System, and sets both `theme-color` metas to the background in use. In `styles.css`, light tokens are on `:root` and dark tokens on `:root[data-theme='dark']` (no `prefers-color-scheme` block any more). The status bar matches the backgrounds (#161a23 dark, #eceef3 light); the user specifically complained about "jarring blue" status bars in an earlier version, so keep them matched. The manifest's single splash colour is the dark one.
+**Theme:** a System / Light / Dark picker sits in Edit plan's Advanced settings, above Backup & restore (requested 2026-11-30; System is the default and follows the phone). The choice is stored per device in localStorage key `liftlog.theme`, outside `S` and backups. A small script in `index.html`'s head sets `data-theme="dark|light"` on `<html>` before the first paint; `applyTheme()` in `app.js` applies the same rule, follows OS changes while on System, and sets both `theme-color` metas to the background in use. In `styles.css`, light tokens are on `:root` and dark tokens on `:root[data-theme='dark']` (no `prefers-color-scheme` block any more). The status bar matches the backgrounds (#161a23 dark, #eceef3 light); the user specifically complained about "jarring blue" status bars in an earlier version, so keep them matched. The manifest's single splash colour is the dark one.
 
 ## Design system ("plate rack")
 
@@ -125,9 +131,9 @@ The concept: Olympic weight-plate colours code the muscle groups, and that codin
 - **Groups:** `GN = ['Push','Pull','Legs','Core']` and the `GRP` map from muscle to group.
   - Push: Chest, Front Delt, Lateral Delt, Triceps.
   - Pull: Rear Delt, Biceps, Forearms, Traps, Upper Back, Lats, Lower Back. The user moved Lower Back to Pull.
-  - Legs: Glutes, Quads, Adductors, Hamstrings, Calves.
+  - Legs: Glutes, Quads, Adductors, Abductors, Hamstrings, Calves.
   - Core: Abs, Obliques.
-- **Group-colour helpers:** `gi(m)` returns a muscle's group, `gs(m)` gives the inline style (`--g`, `--on`) for an element. `MG` is the 18 muscles in Push/Pull/Legs/Core order.
+- **Group-colour helpers:** `gi(m)` returns a muscle's group, `gs(m)` gives the inline style (`--g`, `--on`) for an element. `MG` is the 19 muscles in Push/Pull/Legs/Core order.
 - **Type:** Archivo variable for everything. Headings and numerals use `font-stretch:125%` and weight 800 (wide and heavy), and body text uses normal width. Use sentence case, no all-caps labels, and no emoji in the interface (the original emoji were replaced with SVG illustrations).
 - **Shapes:** large radii (cards 22-26px, stage 32px, pills), no stacks of identical shadowed cards, and SVG icons drawn inline in `app.js` (the `I`, `CK`, `GRIP`, `SLEEP`, `BARS` constants).
 - **Motion:** only in response to the user's actions (stamp on tick, dialog pop, drag, toast), apart from the rest-day Zs. `prefers-reduced-motion` turns all of it off. `:focus-visible` outlines are kept.
@@ -145,7 +151,8 @@ The map uses `BodyChart` from `@emmorts/body-muscles` 2.1.1, created in `mount()
   - Traps = `traps-upper` + `shoulder-front` (`shoulder-front` is the front view of the upper trap).
   - Upper Back = `traps-mid` + `traps-lower`.
   - Lats = `lats-mid` + `lats-lower`.
-  - Quads = `quads` + `adductors` (the inner quad strips) + `@kp` (kneecaps).
+  - Quads = `quads` (minus the abductor strip) + `adductors` (the inner quad strips) + `@kp` (kneecaps).
+  - Abductors = `@ab`: the upper outer strip at the top of each thigh in the front view, split out of `quads` (the user circled it on 2026-12-01).
   - Adductors = `hip-flexor` (the inner-thigh triangles).
   - Calves = the gastrocnemius regions + `calves-soleus` + `tibialis-anterior` + `knee` (the two thin slivers beside each kneecap).
   - Triceps = `triceps-long` + `triceps-lateral` + `@ts` (the thin outer arm sliver in the front view) + `elbow`.
@@ -158,6 +165,7 @@ The map uses `BodyChart` from `@emmorts/body-muscles` 2.1.1, created in `mount()
   - `knee` (3 shapes): the kneecap triangle clone `.kp` becomes part of Quads (`@kp`); the two side slivers stay `knee`, which counts as Calves.
   - `biceps` (3 shapes): the thin outer sliver clone `.ts` becomes part of Triceps (`@ts`); the other two stay Biceps.
   - `serratus-anterior` (4 shapes): shape 0, the top pair of ab blocks, clone `.ua` becomes part of Abs (`@ua`); shapes 1-3, the upper side pieces, stay and count as Obliques.
+  - `quads` (3 shapes): shape 1, the upper outer strip at the hip, clone `.ab` becomes Abductors (`@ab`); shapes 0 and 2 stay Quads.
   - `obliques` (3 shapes): shapes 0 and 1, the middle two rows of ab blocks, clone `.ma` becomes part of Abs (`@ma`); shape 2, a side piece, stays and counts as Obliques.
   - `bodyState()` totals the `@` regions like any other region and stores their colour codes in `VR`. `paintSplits()` paints the clones from `VR`. It has to set the "selected" stroke and filter itself, because the library doesn't manage the clones.
   - **Recipe for a new split:** render the region's shapes one at a time to see which is which, add a row to `SPLITS`, put `'@<cls>'` in the right `RG` entry, then update `test_splits.py` and `EXPECTED` in `test_muscle_counts.py`.
@@ -174,12 +182,14 @@ The map uses `BodyChart` from `@emmorts/body-muscles` 2.1.1, created in `mount()
 ```
 python3 tests/run_all.py                 # every test, against app/ and against the single-file standalone build
 python3 tests/test_muscle_counts.py      # lit shapes per muscle (add --shots to save each map to tests/shots/)
-python3 tests/test_splits.py             # Front/Lateral Delt, kneecap, triceps-sliver and ab-block splits
+python3 tests/test_splits.py             # Front/Lateral Delt, kneecap, triceps-sliver, ab-block and abductor splits
 python3 tests/test_flows.py              # begin/pause/resume/discard/save/delete-save, legend, stale workout,
                                          # drag, day editor, backup export/import, stats, rest day
 python3 tests/test_stats.py              # this week's totals, goal rings, hold to edit a goal, heatmap and year,
                                          # goals in backups and in data saved before goals existed
 python3 tests/test_aux.py                # auxiliary muscles: editor chips, Today row and map, half sets in logs and Stats
+python3 tests/test_editlog.py            # Advanced settings, editing a saved workout (aux, sets, done, add/delete, stats recomputed)
+python3 tests/test_updates.py            # "What's new": shown once per summary, not on a fresh install, reopen link
 python3 tests/screenshots.py             # dark+light phone screenshots of every screen + contact sheets
 ```
 
@@ -193,7 +203,7 @@ The app is hosted on GitHub Pages from the `main` branch (Settings → Pages →
 
 1. Run `python3 tests/run_all.py` (all must pass) and `python3 tests/screenshots.py` (look at the images).
 2. Run `python3 tools/release.py`. It bumps `VERSION` in `app/sw.js` (for example `liftlog-v13` to `liftlog-v14`), then writes `dist/lift-log-app.zip` (the contents of `app/`) and `dist/lift-log-standalone.html` (everything inlined into one file). Commit the bumped `sw.js` with the change. `--no-bump` builds `dist/` only.
-3. Merge into `main`. Pages publishes it within about a minute ("pages build and deployment" on the Actions tab).
+3. The user opens a pull request from `dev` into `main` and merges it when they're happy with it; that's the release. Pages publishes it within about a minute ("pages build and deployment" on the Actions tab).
 4. The user then opens the app on the phone twice: the first open installs the new service worker, the second loads it. A new icon may need the app to be removed and reinstalled. Data is never affected, as long as the origin and path stay the same.
 5. If you add a file to `app/`, add it to `FILES` in `sw.js`. If any listed file is missing, the service worker install fails and phones silently keep the old version.
 
@@ -226,6 +236,10 @@ This is an earlier variant of the same app, published as a claude.ai artifact. I
 12. **Auxiliary muscles:** an exercise can list auxiliary muscles besides its main one; they count as half its sets in stats.
 13. **Muted auxiliary muscles and the main-muscle picker:** on Today, auxiliary muscles light in a muted shade and switch to full colour if they're also a ticked main muscle. The main-muscle dropdown became a large button that opens a sheet of tiles. (A version where auxiliary muscles didn't light at all was tried and undone at the user's request.)
 14. **Abs and Obliques remapped** from the user's annotated screenshots: the ab blocks are split out of `serratus-anterior` and `obliques` (`SPLITS` now takes several shapes per region).
+15. **Swap days by dragging:** dropping a workout on another workout day swaps them.
+16. **Abductors** added as a 19th muscle (Legs), mapped to the upper outer thigh strip split out of `quads`.
+17. **"What's new" sheet and the `dev` branch:** `app/updates.js` holds update summaries; the app shows the newest once after updating. Development moved to the `dev` branch.
+18. **Advanced settings and saved-workout editing:** theme and backup moved into an Advanced settings section on Edit plan, which also lets you edit a saved workout with the same editor as a plan day.
 
 ## Ideas the user may ask for next (not built)
 

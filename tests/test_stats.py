@@ -4,7 +4,7 @@ the goal rings and holding one to edit its goal, the month heatmap and its year 
 import datetime, json, os, sys, tempfile
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from playwright.sync_api import sync_playwright
-from helpers import APP, PHONE, ex, lit, log, plan_with, seed, serve
+from helpers import APP, PHONE, ex, lit, log, open_adv, plan_with, seed, serve
 
 RING = "m=>{const r=document.querySelector('.ring[data-m=\"'+m+'\"]');return r&&{v:r.querySelector('.rv').textContent,hit:r.classList.contains('hit'),badge:!!r.querySelector('.badge')}}"
 
@@ -32,7 +32,7 @@ def run(url):
         pg.click('nav [data-v=stats]'); pg.wait_for_timeout(500)
 
         # rings
-        chk('18 muscle rings, grouped Push/Pull/Legs/Core', pg.locator('.ring').count() == 18
+        chk('19 muscle rings, grouped Push/Pull/Legs/Core', pg.locator('.ring').count() == 19
             and pg.evaluate("[...document.querySelectorAll('.ring')].map(r=>r.dataset.m).slice(0,4).join()") == 'Chest,Front Delt,Lateral Delt,Triceps')
         c = ring('Chest'); chk('Chest counts only this week: 10/10, with the goal badge (%s)' % c, c['v'] == '10/10' and c['hit'] and c['badge'])
         l = ring('Lats'); chk('Lats %d/10, no badge (%s)' % (lats, l), l['v'] == '%d/10' % lats and not l['hit'] and not l['badge'])
@@ -95,7 +95,7 @@ def run(url):
         chk('Cancel leaves the goal alone', S()['goals']['Chest'] == 1)
 
         # backups: goals go out and come back; an old backup without goals still imports
-        pg.click('nav [data-v=edit]'); pg.click('details.bk summary')
+        pg.click('nav [data-v=edit]'); open_adv(pg); pg.click('details.bk summary')
         with pg.expect_download() as d: pg.click('[data-a=exp]')
         data = json.load(open(d.value.path()))
         chk('export includes goals', data['data'].get('goals') == {'Chest': 1})

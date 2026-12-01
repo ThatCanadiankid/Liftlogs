@@ -958,6 +958,22 @@ body:has(.cta)::after {
   scale: 1.025;
   box-shadow: 0 0 0 5px color-mix(in srgb, var(--ink) 14%, transparent);
 }
+/* dragging over another workout: it's a swap target */
+.dragging .day.full.hot {
+  border-color: var(--ink);
+  scale: 1.025;
+  box-shadow: 0 0 0 5px color-mix(in srgb, var(--ink) 14%, transparent);
+}
+/* on a swap, the other workout slides to the dragged one's old slot */
+.day.swapping {
+  z-index: 15;
+  transition:
+    translate 0.24s cubic-bezier(0.2, 0.9, 0.25, 1.08),
+    scale 0.24s,
+    box-shadow 0.24s;
+  scale: 1;
+  box-shadow: 0 14px 30px rgba(0, 0, 0, 0.3);
+}
 .day.land {
   animation: land 0.55s cubic-bezier(0.2, 1.2, 0.4, 1);
 }
@@ -1164,6 +1180,53 @@ label {
   stroke-width: 2.4;
   stroke-linecap: round;
   stroke-linejoin: round;
+}
+/* "What's new" sheet and the link to reopen it at the bottom of Edit plan */
+.wn ul {
+  display: grid;
+  gap: 14px;
+  margin: 18px 0 22px;
+}
+.wn li {
+  display: grid;
+  grid-template-columns: 10px 1fr;
+  column-gap: 12px;
+}
+.wn li::before {
+  content: '';
+  grid-row: span 2;
+  width: 10px;
+  height: 10px;
+  margin-top: 6px;
+  border-radius: 50%;
+  background: var(--g);
+}
+.wn li b {
+  font-size: 16px;
+}
+.wn li span {
+  color: var(--mut);
+  font-size: 14.5px;
+}
+.wn .ok {
+  width: 100%;
+  padding: 16px;
+  border-radius: 18px;
+  font-size: 16px;
+}
+.wnl {
+  display: block;
+  margin: 14px auto 0;
+  border: 0;
+  padding: 8px 12px;
+  background: none;
+  color: var(--mut);
+  font:
+    600 13.5px 'Archivo',
+    system-ui,
+    sans-serif;
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 .ov.low {
   align-items: flex-end;
@@ -1482,13 +1545,12 @@ label small {
   background: var(--cta);
   color: var(--on-cta);
 }
-.thm + .bk {
-  margin-top: 10px;
-}
-.bk {
+.bk,
+.adv {
   margin: 22px 0 0;
 }
-.bk summary {
+.bk > summary,
+.adv > summary {
   display: flex;
   align-items: center;
   gap: 12px;
@@ -1501,10 +1563,12 @@ label small {
   font-weight: 600;
   font-size: 15px;
 }
-.bk summary::-webkit-details-marker {
+.bk > summary::-webkit-details-marker,
+.adv > summary::-webkit-details-marker {
   display: none;
 }
-.bk summary > svg {
+.bk > summary > svg,
+.adv > summary > svg {
   width: 20px;
   height: 20px;
   fill: none;
@@ -1515,17 +1579,133 @@ label small {
   flex: none;
   color: var(--mut);
 }
-.bk summary span {
+.bk > summary span,
+.adv > summary span {
   flex: 1;
 }
-.bk summary .cv {
+.bk > summary .cv,
+.adv > summary .cv {
   transition: transform 0.2s;
 }
-.bk[open] .cv {
+.bk[open] > summary .cv,
+.adv[open] > summary .cv {
   transform: rotate(180deg);
 }
-.bk[open] summary {
+.bk[open] > summary,
+.adv[open] > summary {
   border-color: var(--mut);
+}
+/* Advanced settings: the theme picker, saved-workout editing and backup, stacked */
+.advb {
+  display: grid;
+  gap: 10px;
+  padding-top: 10px;
+}
+.advb > .thm,
+.advb > .bk {
+  margin: 0;
+}
+.lgb {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 12px 14px 12px 16px;
+  border: 1.5px solid var(--line);
+  border-radius: 20px;
+  background: var(--s1);
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+}
+.lgb > span {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+.lgb b {
+  font-size: 15px;
+  font-weight: 600;
+}
+.lgb small {
+  font-size: 13px;
+}
+.lgb svg {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: var(--mut);
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+/* the saved-workouts list, and the Done toggle and not-done rows when editing one */
+.ex.lgr {
+  width: 100%;
+  border-width: 1px;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  --g: var(--ink);
+  --on: var(--bg);
+}
+.ex.lgr .mid small {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.ex.lgr .mid small::before {
+  display: none;
+}
+.ex.lgr .n {
+  flex: none;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--mut);
+}
+.ex.off {
+  opacity: 0.55;
+}
+.donet {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  margin-top: 16px;
+  padding: 12px 14px;
+  border: 1.5px solid var(--line);
+  border-radius: 14px;
+  background: none;
+  color: var(--mut);
+  font:
+    600 14.5px 'Archivo',
+    system-ui,
+    sans-serif;
+  text-align: left;
+}
+.donet svg {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  padding: 3px;
+  border-radius: 50%;
+  border: 2px solid var(--line);
+  fill: none;
+  stroke: transparent;
+  stroke-width: 3.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.donet.on {
+  color: var(--ink);
+  border-color: var(--g);
+}
+.donet.on svg {
+  border-color: var(--g);
+  background: var(--g);
+  stroke: var(--on);
 }
 .bkb {
   padding: 14px 4px 0;

@@ -75,7 +75,7 @@ def run(url):
         pg.click('nav [data-v=edit]'); pg.click('[data-a=open][data-day="%d"]' % t); pg.wait_for_timeout(200)
         chk('the collapsed row lists them', pg.inner_text('.ex[data-id=e1] small') == 'Chest + Front Delt, Triceps, 3 sets')
         pg.click('.ex[data-id=e1]'); pg.wait_for_timeout(200)
-        chk('17 chips: every muscle except the main one', pg.locator('.ex.sel .chip').count() == 17 and pg.locator('.ex.sel .chip[data-m="Chest"]').count() == 0)
+        chk('18 chips: every muscle except the main one', pg.locator('.ex.sel .chip').count() == 18 and pg.locator('.ex.sel .chip[data-m="Chest"]').count() == 0)
         chk('the current auxiliary muscles are on', pg.evaluate("[...document.querySelectorAll('.ex.sel .chip.on')].map(c=>c.dataset.m).join()") == 'Front Delt,Triceps')
         pg.click('.ex.sel .chip[data-m="Lats"]'); pg.click('.ex.sel .chip[data-m="Front Delt"]'); pg.wait_for_timeout(100)
         chk('tapping chips adds and removes, kept in Push/Pull/Legs/Core order', S()['plan'][str(t)][0]['aux'] == ['Triceps', 'Lats'])

@@ -4,7 +4,10 @@ backup export/import, stats (details in test_stats.py), theme picker. Works on a
 import datetime, json, os, sys, tempfile
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from playwright.sync_api import sync_playwright
-from helpers import APP, DAYS_OFFSET_REST, PHONE, begin, ex, plan_with, seed, serve, today_dow
+from helpers import APP, DAYS_OFFSET_REST, open_adv, PHONE, begin, ex, plan_with, seed, serve, today_dow
+
+
+DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
 
 
 def run(url):
@@ -75,13 +78,31 @@ def run(url):
         pg.mouse.move(g['x'] + 8, g['y'] + 30); pg.mouse.down(); pg.mouse.move(g['x'] + 60, g['y'] + 5, steps=4); pg.mouse.up(); pg.wait_for_timeout(500)
         chk('dropping on nothing leaves the plan alone', len(S()['plan'][str(rest_day)]) == 4 and pg.locator('.ghost').count() == 0)
 
+        # drag onto another workout day: the two swap (and swapping back restores them)
+        other = (t + 2) % 7
+        def drag(src, dst):
+            g = pg.locator('[data-drag="%d"]' % src).bounding_box(); tg = pg.locator('.day[data-day="%d"]' % dst).bounding_box()
+            pg.mouse.move(g['x'] + g['width'] / 2, g['y'] + g['height'] / 2); pg.mouse.down()
+            pg.mouse.move(tg['x'] + 80, tg['y'] + tg['height'] / 2, steps=8)
+            hot = pg.locator('.day.full.hot[data-day="%d"]' % dst).count() == 1
+            pg.mouse.up(); pg.wait_for_timeout(150); slid = pg.locator('.day.swapping').count() == 1
+            pg.wait_for_timeout(400); return hot, slid
+        hot, slid = drag(rest_day, other); pl = S()['plan']
+        chk('hovering a workout day highlights it as a target', hot)
+        chk('dropping on a workout day swaps the two (%s / %s)' % ([x['name'] for x in pl[str(rest_day)]], len(pl[str(other)])),
+            [x['name'] for x in pl[str(rest_day)]] == ['Barbell Row'] and len(pl[str(other)]) == 4)
+        chk('the other workout slides over, then both cards land', slid and pg.locator('.day.land').count() == 2 and pg.locator('.ghost').count() == 0)
+        chk('the toast names both days', pg.inner_text('#toast') == 'Swapped %s and %s' % (DAYS[rest_day], DAYS[other]))
+        drag(other, rest_day); pl = S()['plan']
+        chk('swapping back restores the plan', len(pl[str(rest_day)]) == 4 and [x['name'] for x in pl[str(other)]] == ['Barbell Row'])
+
         # day editor
         pg.click('[data-a=open][data-day="%d"]' % rest_day); pg.wait_for_timeout(200)
         pg.click('.ex[data-id=e4]'); pg.wait_for_timeout(200)
         g0 = pg.evaluate("document.querySelector('.ex.sel').style.getPropertyValue('--g')")
         pg.click('.ex.sel .mainm'); pg.wait_for_timeout(350)
-        chk('the main-muscle sheet has 18 tiles in Push/Pull/Legs/Core, current one marked',
-            pg.locator('.sheet .tile').count() == 18
+        chk('the main-muscle sheet has 19 tiles in Push/Pull/Legs/Core, current one marked',
+            pg.locator('.sheet .tile').count() == 19
             and pg.evaluate("[...document.querySelectorAll('.sheet .tg')].map(t=>t.textContent).join()") == 'Push,Pull,Legs,Core'
             and pg.get_attribute('.sheet .tile.on', 'data-m') == 'Abs')
         pg.click('.sheet .tile[data-m="Chest"]'); pg.wait_for_timeout(200)
@@ -99,7 +120,7 @@ def run(url):
         chk('a new exercise is saved', any(x['name'] == 'Dips' for x in S()['plan'][str(rest_day)]))
 
         # backup round trip
-        pg.click('details.bk summary'); pg.wait_for_timeout(200)
+        open_adv(pg); pg.click('details.bk summary'); pg.wait_for_timeout(200)
         with pg.expect_download() as d: pg.click('[data-a=exp]')
         data = json.load(open(d.value.path()))
         chk('export downloads a liftlog JSON', data.get('app') == 'liftlog' and set(data['data']) == {'pm', 'logs', 'active', 'plan', 'goals'})
@@ -109,7 +130,7 @@ def run(url):
         chk('import restores the backup', S()['plan'][str(t)][0]['name'] == 'Restored Row')
 
         # stats and rest day
-        pg.click('nav [data-v=stats]'); chk('Stats shows the map, 18 goal rings and the heatmap', pg.locator('.stage #bm svg').count() > 0 and pg.locator('.ring').count() == 18 and pg.locator('.hm').count() == 1)
+        pg.click('nav [data-v=stats]'); chk('Stats shows the map, 19 goal rings and the heatmap', pg.locator('.stage #bm svg').count() > 0 and pg.locator('.ring').count() == 19 and pg.locator('.hm').count() == 1)
         seed(pg, {str(i): [] for i in range(7)}); pg.click('nav [data-v=home]'); pg.wait_for_timeout(300)
         chk('a rest day shows the rest screen and no button', pg.locator('.restbox').count() == 1 and pg.locator('.cta').count() == 0)
 
@@ -117,12 +138,13 @@ def run(url):
         th = lambda: pg.evaluate("[document.documentElement.dataset.theme,getComputedStyle(document.body).backgroundColor,"
                                  "[...document.querySelectorAll('meta[name=theme-color]')].map(m=>m.content).join()]")
         pg.click('nav [data-v=edit]'); pg.wait_for_timeout(200)
-        chk('theme picker on Edit plan, System selected by default', pg.locator('.seg button.on').inner_text() == 'System' and th()[0] == 'dark')
+        open_adv(pg)
+        chk('theme picker in Advanced settings, System selected by default', pg.locator('.seg button.on').inner_text() == 'System' and th()[0] == 'dark')
         pg.click('.seg [data-t=light]'); pg.wait_for_timeout(300)
         chk('Light overrides a dark phone, status bar included (%s)' % th(), th() == ['light', 'rgb(236, 238, 243)', '#eceef3,#eceef3'])
         pg.reload(); pg.wait_for_selector('h1')
         chk('the choice survives a reload, and data is untouched', th()[0] == 'light' and 'theme' not in S())
-        pg.click('nav [data-v=edit]'); pg.click('.seg [data-t=system]'); pg.wait_for_timeout(300)
+        pg.click('nav [data-v=edit]'); open_adv(pg); pg.click('.seg [data-t=system]'); pg.wait_for_timeout(300)
         chk('System goes back to the phone setting', th() == ['dark', 'rgb(22, 26, 35)', '#161a23,#161a23'])
         pg.emulate_media(color_scheme='light'); pg.wait_for_timeout(200)
         chk('System follows the phone when it changes', th()[0] == 'light')
