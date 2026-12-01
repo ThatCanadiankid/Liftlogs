@@ -101,6 +101,8 @@ const sd = l => l.map(([name, muscle, sets]) => ({ id: rid(), name, muscle, sets
 let S,
   view = 'home',
   editDay = null,
+  editLog = null, // Advanced settings: 'pick' lists saved workouts; a date key edits that saved workout
+  advOpen = false, // the Advanced settings section is open
   cur = null,
   dr = null,
   tt;
@@ -663,9 +665,11 @@ function planView() {
         ? `<div class="day full" data-day="${i}"><span class="grip" data-drag="${i}" aria-label="Drag to move">${GRIP}</span><div class="mid"><div class="dn">${d}${b}</div><div class="ls">${l.map(x => e(x.name)).join(', ')}</div><div class="mx">${mix(l)}<small>${l.length} exercises, ${l.reduce((a, x) => a + x.sets, 0)} sets</small></div></div><button class="btn alt" data-a="open" data-day="${i}">Edit</button></div>`
         : `<div class="day rest" data-day="${i}"><div class="mid"><div class="dn">${d}${b}</div><small>Rest day</small></div><button class="btn ico" data-a="add" data-day="${i}">${I.plus}Add workout</button></div>`;
     }).join('') +
+    `<details class="adv"${advOpen ? ' open' : ''}><summary><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/></svg><span>Advanced settings</span><svg class="cv" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary><div class="advb">` +
     themeRow() +
+    `<button class="lgb" data-a="logs"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M14 20h6"/></svg><span><b>Edit a saved workout</b><small>Change what was logged on a past day</small></span><svg class="cv" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>` +
     BK +
-    `<button class="wnl" data-a="wn">What’s new in this version</button>`
+    `</div></details><button class="wnl" data-a="wn">What’s new in this version</button>`
   );
 }
 const chips = x =>
@@ -675,13 +679,28 @@ const chips = x =>
       return `<button class="chip${on ? ' on' : ''}" data-a="aux" data-m="${m}" ${gs(m)} aria-pressed="${on}">${m}</button>`;
     })
     .join('')}</div>`;
+/* The day editor edits either a plan day (editDay) or a saved workout (editLog = its date key). */
+const logMode = () => !!editLog && editLog !== 'pick';
+const editing = () => logMode() || editDay != null;
+const curList = () => (logMode() ? S.logs[editLog].exercises : S.plan[editDay]);
+function setList(l) {
+  if (logMode()) S.logs[editLog].exercises = l;
+  else S.plan[editDay] = l;
+}
+// Saving a saved workout recomputes its per-muscle sets (main full, auxiliary half), which feed Stats.
+function saveCur() {
+  if (!logMode()) return savePlan();
+  const l = S.logs[editLog];
+  l.setsByMuscle = muscleSets(l.exercises.filter(x => x.done));
+  save();
+}
 /* Main muscle: a big plate-coloured button at the top of the open exercise; it opens a sheet of muscle tiles. */
 const PLATE =
   '<svg class="plate" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="19" fill="var(--g)"/><circle cx="20" cy="20" r="12.5" fill="none" stroke="var(--on)" stroke-opacity=".32" stroke-width="2"/><circle cx="20" cy="20" r="4.5" fill="var(--s1)"/></svg>';
 const mainBtn = x =>
   `<button class="mainm" data-a="pickm" aria-haspopup="dialog" aria-label="Main muscle: ${x.muscle}. Tap to change.">${PLATE}<span class="mt"><small>Main muscle</small><b>${x.muscle}</b></span><span class="gp">${GN[gi(x.muscle)]}</span><svg class="cv" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>`;
 function pickMain() {
-  const x = S.plan[editDay].find(x => x.id === cur);
+  const x = curList().find(x => x.id === cur);
   if (!x) return;
   const o = document.createElement('div');
   o.className = 'ov low';
@@ -700,7 +719,7 @@ function pickMain() {
       x.muscle = b.dataset.m;
       x.aux = auxOf(x); // the new main muscle can't also be auxiliary
       if (!x.aux.length) delete x.aux;
-      savePlan();
+      saveCur();
       render();
     }
     if (b || ev.target === o) o.remove();
@@ -708,9 +727,14 @@ function pickMain() {
   document.body.appendChild(o);
 }
 function dayView() {
-  const l = S.plan[editDay];
+  const l = curList(),
+    lg = logMode(),
+    d = lg && dayOf(editLog),
+    head = lg
+      ? `<button class="back" data-a="back">${I.back}Saved workouts</button><div class="hd"><h1>${d.toLocaleDateString(undefined, { weekday: 'long' })}</h1><p class="sub">Saved workout, ${d.toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' })}</p></div>`
+      : `<button class="back" data-a="back">${I.back}All days</button><div class="hd"><h1>${DAYS[editDay]}</h1></div>`;
   return (
-    `<button class="back" data-a="back">${I.back}All days</button><div class="hd"><h1>${DAYS[editDay]}</h1></div>` +
+    head +
     l
       .map((x, i) =>
         x.id === cur
@@ -718,12 +742,31 @@ function dayView() {
  ${mainBtn(x)}
  <label>Name</label><input class="f" data-f="name" value="${e(x.name)}" placeholder="e.g. Incline Dumbbell Press" autocomplete="off">
  <label>Auxiliary muscles <small>count as half a set</small></label>${chips(x)}
- <label>Default sets</label><input class="f" data-f="sets" type="number" inputmode="numeric" min="0" max="99" value="${x.sets}">
+ <label>${lg ? 'Sets' : 'Default sets'}</label><input class="f" data-f="sets" type="number" inputmode="numeric" min="0" max="99" value="${x.sets}">
+ ${lg ? `<button class="donet${x.done ? ' on' : ''}" data-a="done" aria-pressed="${!!x.done}">${CK}<span>${x.done ? 'Done: counts in your stats' : 'Not done: left out of your stats'}</span></button>` : ''}
  <div class="ctl"><button class="btn alt ico" data-a="up"${i ? '' : ' disabled'}>${I.up}Up</button><button class="btn alt ico" data-a="down"${i < l.length - 1 ? '' : ' disabled'}>${I.down}Down</button><button class="btn dng" data-a="del">Delete</button></div></div>`
-          : `<div class="ex" data-a="sel" data-id="${x.id}" ${gs(x.muscle)}><span class="ord">${i + 1}</span><div class="mid"><b>${e(x.name) || 'Untitled'}</b><small>${e(x.muscle)}${auxOf(x).length ? ' + ' + auxOf(x).join(', ') : ''}, ${x.sets} sets</small></div></div>`
+          : `<div class="ex${lg && !x.done ? ' off' : ''}" data-a="sel" data-id="${x.id}" ${gs(x.muscle)}><span class="ord">${i + 1}</span><div class="mid"><b>${e(x.name) || 'Untitled'}</b><small>${e(x.muscle)}${auxOf(x).length ? ' + ' + auxOf(x).join(', ') : ''}, ${x.sets} sets${lg && !x.done ? ', not done' : ''}</small></div></div>`
       )
       .join('') +
     `<button class="btn wide ico" data-a="addex">${I.plus}Add exercise</button>`
+  );
+}
+/* Advanced settings > Edit a saved workout: every saved workout, newest first. */
+function logsView() {
+  const ks = Object.keys(S.logs).sort().reverse(),
+    y = new Date().getFullYear();
+  return (
+    `<button class="back" data-a="back">${I.back}All days</button><div class="hd"><h1>Saved workouts</h1><p class="sub">Pick a day to change what was logged, for example to add auxiliary muscles to an older workout.</p></div>` +
+    (ks.length
+      ? ks
+          .map(k => {
+            const l = S.logs[k],
+              d = dayOf(k),
+              done = (l.exercises || []).filter(x => x.done);
+            return `<button class="ex lgr" data-a="openlog" data-k="${k}"><span class="ord">${d.getDate()}</span><span class="mid"><b>${d.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric', year: d.getFullYear() === y ? undefined : 'numeric' })}</b><small>${done.length ? done.map(x => e(x.name)).join(', ') : 'Nothing done'}</small></span><span class="n">${n2(logSets(l), 'set')}</span></button>`;
+          })
+          .join('')
+      : '<p class="sub">No saved workouts yet. Finish a workout with Save and it shows up here.</p>')
   );
 }
 /* Stats: this week (Monday to Sunday, like the plan) and saved workouts only; a workout in progress isn't counted. */
@@ -860,33 +903,42 @@ function render() {
     chart = null;
   }
   app.innerHTML =
-    view === 'home' ? home() : view === 'stats' ? stats() : editDay == null ? planView() : dayView();
+    view === 'home'
+      ? home()
+      : view === 'stats'
+        ? stats()
+        : editLog === 'pick'
+          ? logsView()
+          : editing()
+            ? dayView()
+            : planView();
   mount();
   if (view === 'home') paint();
   const s = document.querySelector('.ex.sel');
   if (s) s.scrollIntoView({ block: 'nearest' });
 }
 function clean() {
-  if (editDay != null) {
-    S.plan[editDay] = S.plan[editDay].filter(x => x.name.trim());
-    savePlan();
+  if (editing()) {
+    setList(curList().filter(x => x.name.trim()));
+    saveCur();
   }
 }
 function newEx() {
   const x = { id: rid(), name: '', muscle: 'Chest', sets: 3 };
-  S.plan[editDay].push(x);
+  if (logMode()) x.done = true; // adding to a saved workout: something you did
+  curList().push(x);
   cur = x.id;
   render();
   const f = document.querySelector('[data-f=name]');
   f && f.focus();
 }
 function mv(k) {
-  const l = S.plan[editDay],
+  const l = curList(),
     i = l.findIndex(x => x.id === cur),
     j = i + k;
   if (i < 0 || j < 0 || j >= l.length) return;
   [l[i], l[j]] = [l[j], l[i]];
-  savePlan();
+  saveCur();
   render();
 }
 
@@ -901,6 +953,7 @@ document.addEventListener('click', ev => {
     clean();
     view = t.dataset.v;
     editDay = null;
+    editLog = null;
     cur = null;
     render();
     scrollTo(0, 0);
@@ -935,13 +988,31 @@ document.addEventListener('click', ev => {
     scrollTo(0, 0);
   } else if (a === 'back') {
     clean();
-    editDay = null;
+    if (logMode()) editLog = 'pick';
+    else {
+      editLog = null;
+      editDay = null;
+    }
     cur = null;
+    render();
+    scrollTo(0, 0);
+  } else if (a === 'logs' || a === 'openlog') {
+    editLog = a === 'logs' ? 'pick' : t.dataset.k;
+    if (logMode())
+      S.logs[editLog].exercises = (S.logs[editLog].exercises || []).map(x => ({ id: rid(), ...x }));
+    cur = null;
+    render();
+    scrollTo(0, 0);
+  } else if (a === 'done') {
+    const x = curList().find(x => x.id === cur);
+    if (!x) return;
+    x.done = !x.done;
+    saveCur();
     render();
   } else if (a === 'wn') whatsNew();
   else if (a === 'pickm') pickMain();
   else if (a === 'aux') {
-    const x = S.plan[editDay].find(x => x.id === cur);
+    const x = curList().find(x => x.id === cur);
     if (!x) return;
     const m = t.dataset.m,
       on = !auxOf(x).includes(m);
@@ -949,16 +1020,16 @@ document.addEventListener('click', ev => {
     if (!x.aux.length) delete x.aux;
     t.classList.toggle('on', on);
     t.setAttribute('aria-pressed', on);
-    savePlan();
+    saveCur();
   } else if (a === 'sel') {
     cur = cur === id ? null : id;
     render();
   } else if (a === 'up') mv(-1);
   else if (a === 'down') mv(1);
   else if (a === 'del') {
-    S.plan[editDay] = S.plan[editDay].filter(x => x.id !== cur);
+    setList(curList().filter(x => x.id !== cur));
     cur = null;
-    savePlan();
+    saveCur();
     render();
   } else if (a === 'addex') newEx();
   else if (a === 'exp') exportData();
@@ -982,6 +1053,13 @@ document.addEventListener('click', ev => {
     t.setAttribute('aria-expanded', yearOpen);
   }
 });
+addEventListener(
+  'toggle',
+  ev => {
+    if (ev.target.classList && ev.target.classList.contains('adv')) advOpen = ev.target.open;
+  },
+  true
+);
 document.addEventListener('keydown', ev => {
   if ((ev.key === 'Enter' || ev.key === ' ') && ev.target.dataset && ev.target.dataset.a === 'year') {
     ev.preventDefault();
@@ -1000,12 +1078,12 @@ document.addEventListener('input', ev => {
       save();
       paint();
     }
-  } else if (editDay != null) {
-    const x = S.plan[editDay].find(x => x.id === cur);
+  } else if (editing()) {
+    const x = curList().find(x => x.id === cur);
     if (!x) return;
     if (f === 'name') x.name = v;
     else x.sets = n;
-    savePlan();
+    saveCur();
   }
 });
 document.addEventListener('change', ev => {

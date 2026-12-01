@@ -13,6 +13,14 @@ const UPDATES = [
         'In Edit plan, drag a workout onto another workout day and the two swap places. Dropping on a rest day still moves it.'
       ],
       [
+        'Advanced settings',
+        'The bottom of Edit plan now has an Advanced settings section. Theme and Backup & restore moved in there.'
+      ],
+      [
+        'Edit a saved workout',
+        'In Advanced settings, pick a past day to fix what was logged: add auxiliary muscles, change sets, mark exercises done, or add and remove them. Stats update to match.'
+      ],
+      [
         'Abductors',
         'A new Legs muscle for the outer hip and thigh. Pick it as a main or auxiliary muscle; it has its own ring and goal in Stats.'
       ]

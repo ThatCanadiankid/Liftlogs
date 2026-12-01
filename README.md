@@ -52,8 +52,10 @@ The bottom dock has three tabs: **Edit** (left), **Today** (centre) and **Stats*
 - **Edit** opens a day. Tap an exercise to change its main muscle, name, auxiliary muscles or default number of sets, move it up or down, or delete it. The main muscle is the big coloured button at the top: tap it to pick from all 19 muscles.
 - **Auxiliary muscles:** an exercise has one main muscle and can also work others. For close-grip bench press, pick Chest as the main muscle and tap the Front Delt and Triceps chips. Auxiliary muscles count as half the sets in Stats: 3 sets of close-grip bench logs 3 sets for Chest and 1.5 each for Front Delt and Triceps. On the body map during a workout they light up in a muted shade of their colour; if a muscle is also the main muscle of another ticked exercise, it shows in full colour. Totals of sets done (the "Saved for today" banner, the weekly summary, the calendar) count each set once. **Add exercise** adds a new one. Exercises with no name are removed when you leave the day.
 - **Add workout** on a rest day starts a new workout for that day.
-- **Theme**, near the bottom of the page: **System** follows your phone's light or dark setting, **Light** and **Dark** stick to one. The choice is saved on this phone only (it isn't part of backups).
-- **Backup & restore** is the row at the bottom of the page (see [Where your data lives](#where-your-data-lives)).
+- **Advanced settings**, the row at the bottom of the page, holds the theme picker, saved-workout editing and Backup & restore.
+- **Theme** (in Advanced settings): **System** follows your phone's light or dark setting, **Light** and **Dark** stick to one. The choice is saved on this phone only (it isn't part of backups).
+- **Edit a saved workout** (in Advanced settings): pick a past day to fix what was logged, with the same editor as a plan day. Change muscles (including adding auxiliary muscles to workouts saved before they existed), sets, whether each exercise was done, or add and remove exercises. Stats update to match.
+- **Backup & restore** is in Advanced settings (see [Where your data lives](#where-your-data-lives)).
 
 ### Stats
 
@@ -80,7 +82,7 @@ Goals are saved with the rest of your data and are included in backups. Backups 
 - **Only on your phone.** There's no account and no server-side database. The plan, the workout in progress and your saved workouts are kept in the browser storage that belongs to the app's web address. GitHub only hosts the app's files; it never sees your workouts.
 - **Updates don't touch your data.** New versions of the app keep everything, as long as the address stays the same.
 - **Things that do delete it:** clearing Chrome's site data or browsing data for the site, uninstalling Chrome, or resetting the phone. The app asks Chrome to keep its storage permanently, which protects against Chrome clearing it to save space, but not against you clearing it.
-- **Back up now and then:** **Edit → Backup & restore → Export** shares or downloads a JSON file with everything in it. **Import** restores a backup and replaces what's on the device. The same file moves your data to another phone.
+- **Back up now and then:** **Edit → Advanced settings → Backup & restore → Export** shares or downloads a JSON file with everything in it. **Import** restores a backup and replaces what's on the device. The same file moves your data to another phone.
 - The site address is public: anyone with the link can open the app, but they'd only see their own empty copy.
 - All GitHub Pages sites under `thatcanadiankid.github.io` share one browser storage area. Lift Log keeps everything under its own key (`liftlog.v1`), so this only matters if another of your Pages sites used the same key.
 

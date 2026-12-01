@@ -88,3 +88,9 @@ def history(seed=7):
     logs[today.isoformat()] = log(today, {'Chest': 10, 'Front Delt': 6, 'Lateral Delt': 8, 'Triceps': 4, 'Lats': 12,
                                           'Upper Back': 6, 'Biceps': 9, 'Rear Delt': 3, 'Quads': 5, 'Abs': 2})
     return logs
+
+
+def open_adv(page):
+    """Open Edit plan's Advanced settings section (theme, saved workouts, backup) if it isn't open already."""
+    if page.locator('details.adv[open]').count() == 0:
+        page.click('details.adv > summary'); page.wait_for_timeout(150)

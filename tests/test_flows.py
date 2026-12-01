@@ -4,7 +4,7 @@ backup export/import, stats (details in test_stats.py), theme picker. Works on a
 import datetime, json, os, sys, tempfile
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from playwright.sync_api import sync_playwright
-from helpers import APP, DAYS_OFFSET_REST, PHONE, begin, ex, plan_with, seed, serve, today_dow
+from helpers import APP, DAYS_OFFSET_REST, open_adv, PHONE, begin, ex, plan_with, seed, serve, today_dow
 
 
 DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
@@ -120,7 +120,7 @@ def run(url):
         chk('a new exercise is saved', any(x['name'] == 'Dips' for x in S()['plan'][str(rest_day)]))
 
         # backup round trip
-        pg.click('details.bk summary'); pg.wait_for_timeout(200)
+        open_adv(pg); pg.click('details.bk summary'); pg.wait_for_timeout(200)
         with pg.expect_download() as d: pg.click('[data-a=exp]')
         data = json.load(open(d.value.path()))
         chk('export downloads a liftlog JSON', data.get('app') == 'liftlog' and set(data['data']) == {'pm', 'logs', 'active', 'plan', 'goals'})
@@ -138,12 +138,13 @@ def run(url):
         th = lambda: pg.evaluate("[document.documentElement.dataset.theme,getComputedStyle(document.body).backgroundColor,"
                                  "[...document.querySelectorAll('meta[name=theme-color]')].map(m=>m.content).join()]")
         pg.click('nav [data-v=edit]'); pg.wait_for_timeout(200)
-        chk('theme picker on Edit plan, System selected by default', pg.locator('.seg button.on').inner_text() == 'System' and th()[0] == 'dark')
+        open_adv(pg)
+        chk('theme picker in Advanced settings, System selected by default', pg.locator('.seg button.on').inner_text() == 'System' and th()[0] == 'dark')
         pg.click('.seg [data-t=light]'); pg.wait_for_timeout(300)
         chk('Light overrides a dark phone, status bar included (%s)' % th(), th() == ['light', 'rgb(236, 238, 243)', '#eceef3,#eceef3'])
         pg.reload(); pg.wait_for_selector('h1')
         chk('the choice survives a reload, and data is untouched', th()[0] == 'light' and 'theme' not in S())
-        pg.click('nav [data-v=edit]'); pg.click('.seg [data-t=system]'); pg.wait_for_timeout(300)
+        pg.click('nav [data-v=edit]'); open_adv(pg); pg.click('.seg [data-t=system]'); pg.wait_for_timeout(300)
         chk('System goes back to the phone setting', th() == ['dark', 'rgb(22, 26, 35)', '#161a23,#161a23'])
         pg.emulate_media(color_scheme='light'); pg.wait_for_timeout(200)
         chk('System follows the phone when it changes', th()[0] == 'light')
