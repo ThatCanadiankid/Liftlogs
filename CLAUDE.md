@@ -95,10 +95,10 @@ S = {
 - Seven day cards; today's card has a "Today" tag.
 - Filled days have a dotted drag handle, the exercise names, a Push/Pull/Legs/Core mix bar, and an Edit button.
 - Rest days are dashed and striped, with an "Add workout" button.
-- **Drag a filled day onto a rest day to move it.** The animation was specifically requested as a pick-up and put-down:
+- **Drag a filled day onto a rest day to move it, or onto another filled day to swap the two** (swap requested 2026-12-01; dropping on a filled day used to do nothing). The animation was specifically requested as a pick-up and put-down:
   - On pick-up, the card lifts and scales up with a deeper shadow, and its slot becomes a dashed empty placeholder.
-  - While dragging, the card tilts with horizontal movement, rest days pulse softly, and the hovered rest day gets a solid outline and a glow. On Android, it vibrates on pick-up, on hover and on drop.
-  - On drop, the card slides into its new slot and settles flat, the target day plays a bounce with a ring flash, and the toast "Moved to Tuesday" (or whichever day) appears. Dropping on nothing glides the card back.
+  - While dragging, the card tilts with horizontal movement, rest days pulse softly, and the hovered day (rest or filled) gets a solid outline and a glow. On Android, it vibrates on pick-up, on hover and on drop.
+  - On drop, the card slides into its new slot and settles flat, the target day plays a bounce with a ring flash, and the toast "Moved to Tuesday" (or whichever day) appears. On a swap, the other workout's card slides into the dragged card's old slot at the same time (`.swapping`), both days bounce, and the toast reads "Swapped Monday and Wednesday". Dropping on nothing glides the card back.
 - **Day editor:** opened with Edit or Add workout. There's a back link to all days, and the exercises are listed with numbered discs in their group colour; collapsed rows read "Chest + Front Delt, Triceps, 4 sets". Tapping one expands it to the main muscle, Name, Auxiliary muscles (toggle chips for the other 17 muscles in group order, "count as half a set"), Default sets, and Up / Down / Delete. Picking an auxiliary muscle as the main one removes it from the auxiliary list. **The main muscle is "front and center"** (requested 2026-11-30, and the user asked that it not look like the auxiliary chips): a large button at the top of the open exercise, tinted in the group colour, with a weight-plate disc (`PLATE`), "Main muscle", the name in wide heavy type, a group pill and a chevron. It opens `pickMain()`, a bottom sheet titled "Main muscle" with 18 large tiles (plate disc + name) in two columns under Push/Pull/Legs/Core headings; the current one is filled with its group colour and ticked. Tapping a tile saves and closes; tapping outside closes. "Add exercise" adds a new one and focuses its name. Exercises with an empty name are removed when you leave the day.
 - **Backup & restore:** a collapsible row at the bottom of Edit plan. Export uses the Web Share sheet if available, otherwise downloads `lift-log-backup-YYYY-MM-DD.json`. Import asks for confirmation, then replaces all data. The user once asked for this to be "more discreet". The redesign then made it so faint they thought it was gone, so it's now a clear but quiet full-width row. Keep it findable.
 
@@ -226,6 +226,7 @@ This is an earlier variant of the same app, published as a claude.ai artifact. I
 12. **Auxiliary muscles:** an exercise can list auxiliary muscles besides its main one; they count as half its sets in stats.
 13. **Muted auxiliary muscles and the main-muscle picker:** on Today, auxiliary muscles light in a muted shade and switch to full colour if they're also a ticked main muscle. The main-muscle dropdown became a large button that opens a sheet of tiles. (A version where auxiliary muscles didn't light at all was tried and undone at the user's request.)
 14. **Abs and Obliques remapped** from the user's annotated screenshots: the ab blocks are split out of `serratus-anterior` and `obliques` (`SPLITS` now takes several shapes per region).
+15. **Swap days by dragging:** dropping a workout on another workout day swaps them.
 
 ## Ideas the user may ask for next (not built)
 

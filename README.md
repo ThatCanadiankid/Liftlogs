@@ -48,7 +48,7 @@ The bottom dock has three tabs: **Edit** (left), **Today** (centre) and **Stats*
 ### Edit plan
 
 - One card per weekday. Today's card has a **Today** tag.
-- **Move a workout to another day:** hold the dotted handle on the left of a card and drag it onto a rest day. The phone vibrates when you pick it up and when it lands.
+- **Move a workout to another day:** hold the dotted handle on the left of a card and drag it onto a rest day. Drop it on another workout instead and the two swap days. The phone vibrates when you pick it up and when it lands.
 - **Edit** opens a day. Tap an exercise to change its main muscle, name, auxiliary muscles or default number of sets, move it up or down, or delete it. The main muscle is the big coloured button at the top: tap it to pick from all 18 muscles.
 - **Auxiliary muscles:** an exercise has one main muscle and can also work others. For close-grip bench press, pick Chest as the main muscle and tap the Front Delt and Triceps chips. Auxiliary muscles count as half the sets in Stats: 3 sets of close-grip bench logs 3 sets for Chest and 1.5 each for Front Delt and Triceps. On the body map during a workout they light up in a muted shade of their colour; if a muscle is also the main muscle of another ticked exercise, it shows in full colour. Totals of sets done (the "Saved for today" banner, the weekly summary, the calendar) count each set once. **Add exercise** adds a new one. Exercises with no name are removed when you leave the day.
 - **Add workout** on a rest day starts a new workout for that day.

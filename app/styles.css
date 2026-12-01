@@ -958,6 +958,22 @@ body:has(.cta)::after {
   scale: 1.025;
   box-shadow: 0 0 0 5px color-mix(in srgb, var(--ink) 14%, transparent);
 }
+/* dragging over another workout: it's a swap target */
+.dragging .day.full.hot {
+  border-color: var(--ink);
+  scale: 1.025;
+  box-shadow: 0 0 0 5px color-mix(in srgb, var(--ink) 14%, transparent);
+}
+/* on a swap, the other workout slides to the dragged one's old slot */
+.day.swapping {
+  z-index: 15;
+  transition:
+    translate 0.24s cubic-bezier(0.2, 0.9, 0.25, 1.08),
+    scale 0.24s,
+    box-shadow 0.24s;
+  scale: 1;
+  box-shadow: 0 14px 30px rgba(0, 0, 0, 0.3);
+}
 .day.land {
   animation: land 0.55s cubic-bezier(0.2, 1.2, 0.4, 1);
 }

@@ -9,7 +9,7 @@
  *   6. Backup and restore (BK markup, exportData, importData)
  *   7. Edit plan and day editor (planView, dayView) and Stats (stats, goal rings, heatmap)
  *   8. Render and event handlers (render, click, input, change)
- *   9. Drag a workout day onto a rest day; hold a goal ring to edit it
+ *   9. Drag a workout day onto another day (move or swap); hold a goal ring to edit it
  *  10. Startup (stale workout clean-up, first render, storage persistence, service worker)
  * Views are re-rendered as HTML strings into <main id="app">; clicks are routed by data-a attributes.
  */
@@ -650,7 +650,7 @@ const mix = l => {
 function planView() {
   const t = dow(new Date());
   return (
-    `<div class="hd"><h1>Edit plan</h1><p class="sub">Drag the dotted handle onto a rest day to move a workout there.</p></div>` +
+    `<div class="hd"><h1>Edit plan</h1><p class="sub">Drag the dotted handle onto another day to move a workout there, or onto a workout to swap them.</p></div>` +
     DAYS.map((d, i) => {
       const l = S.plan[i],
         b = i === t ? '<span class="tag">Today</span>' : '';
@@ -1009,7 +1009,8 @@ document.addEventListener('change', ev => {
   }
 });
 
-/* ---------- 9. Drag a workout day onto a rest day ---------- */
+/* ---------- 9. Drag a workout day onto another day ---------- */
+/* Dropping on a rest day moves the workout there; dropping on another workout day swaps the two. */
 /* Pick it up, tilt it with horizontal motion, set it down. */
 const vib = n => {
   try {
@@ -1057,7 +1058,7 @@ function hover(ev) {
   }, 90);
   const was = document.querySelector('.day.hot'),
     t = document.elementFromPoint(ev.clientX, ev.clientY),
-    c = t && t.closest('.day.rest');
+    c = t && t.closest('.day:not(.lift)');
   if (was && was !== c) was.classList.remove('hot');
   if (c && c !== was) {
     c.classList.add('hot');
@@ -1075,14 +1076,20 @@ function endDrag() {
   const d = dr;
   d.end = 1;
   clearTimeout(d.tt);
-  const hot = d.to != null ? document.querySelector('.day.rest[data-day="' + d.to + '"]') : null,
+  const hot = d.to != null ? document.querySelector('.day[data-day="' + d.to + '"]') : null,
+    swap = !!hot && hot.classList.contains('full'),
     tr = (hot || d.c).getBoundingClientRect();
   d.gh.classList.add('settle');
   d.gh.style.setProperty('--tilt', '0deg');
   d.gh.style.translate = tr.left + 'px ' + tr.top + 'px';
+  if (swap) {
+    // the other workout slides into the slot the dragged one came from
+    const fr = d.c.getBoundingClientRect();
+    hot.classList.add('swapping');
+    hot.style.translate = '0 ' + (fr.top - tr.top) + 'px';
+  }
   if (hot) {
-    S.plan[d.to] = S.plan[d.from];
-    S.plan[d.from] = [];
+    [S.plan[d.to], S.plan[d.from]] = [S.plan[d.from], S.plan[d.to]];
     savePlan();
     vib(18);
   }
@@ -1093,9 +1100,11 @@ function endDrag() {
       document.body.classList.remove('dragging');
       render();
       if (hot) {
-        toast('Moved to ' + DAYS[d.to]);
-        const n = document.querySelector('.day[data-day="' + d.to + '"]');
-        if (n) n.classList.add('land');
+        toast(swap ? 'Swapped ' + DAYS[d.from] + ' and ' + DAYS[d.to] : 'Moved to ' + DAYS[d.to]);
+        (swap ? [d.to, d.from] : [d.to]).forEach(i => {
+          const n = document.querySelector('.day[data-day="' + i + '"]');
+          if (n) n.classList.add('land');
+        });
       }
     },
     hot ? 250 : 210
