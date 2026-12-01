@@ -40,6 +40,7 @@ def shoot(url, scheme):
         pg.locator('.ring[data-m="Lats"]').scroll_into_view_if_needed(); bx = pg.locator('.ring[data-m="Lats"]').bounding_box()
         pg.mouse.move(bx['x'] + 39, bx['y'] + 30); pg.mouse.down(); pg.wait_for_timeout(600); pg.mouse.up(); sh('13-goal-dialog')
         seed(pg, {str(i): [] for i in range(7)}); pg.click('nav [data-v=home]'); sh('14-rest-day')
+        pg.evaluate("localStorage.removeItem('liftlog.seen')"); pg.reload(); pg.wait_for_selector('.sheet.wn'); sh('15-whats-new')
         b.close()
     return names
 

@@ -13,7 +13,8 @@ The app was built in a long chat session before this repo existed. This file cap
 5. **No frameworks, build tools, or CDN dependencies in `app/`.** The app must work offline once installed. Third-party code goes in `app/vendor/` with its licence, and gets added to the `FILES` list in `app/sw.js`.
 6. **Look at it on a phone screen.** Check changes at 390x844 in both dark and light themes. `python3 tests/screenshots.py` writes every screen to `tests/shots/`; open the images and look before saying something looks right.
 7. **Be plain and honest with the user.** Say what changed, mention any change in behaviour they didn't ask for, and say what you couldn't verify, such as anything that needs a real phone. Don't claim something works without having run it.
-8. **The user gives feedback with annotated phone screenshots.** They circle things on the body map and describe them loosely, and their messages often have typos. Ask when an annotation is ambiguous. A body-map fix always applies to both left and right sides unless they say otherwise.
+8. **Keep the update summary current.** Work happens on the `dev` branch, and the user releases by merging `dev` into `main` with a pull request. Every change the user will notice gets a line in the top entry of `app/updates.js` (a short title and one plain sentence, in the user's terms) in the same commit. Before adding to it, check whether that entry's `id` is already on `main` (`git show origin/main:app/updates.js`). If it is, that update has been released, so start a new entry above it with the next `id`. Never edit an entry that's on `main`. The app shows the top entry once, in a "What's new" sheet, after it updates.
+9. **The user gives feedback with annotated phone screenshots.** They circle things on the body map and describe them loosely, and their messages often have typos. Ask when an annotation is ambiguous. A body-map fix always applies to both left and right sides unless they say otherwise.
 
 ## Repo layout
 
@@ -22,6 +23,7 @@ app/                      Everything the website serves. Published to GitHub Pag
   index.html              Markup shell: head metas, <main id="app">, #toast, bottom <nav>, script/style tags
   styles.css              All styles. Light tokens in :root, dark tokens in :root[data-theme='dark']
   app.js                  The whole app (about 1000 lines, 10 numbered sections, see its header comment)
+  updates.js              UPDATES: the "What's new" summaries, newest first (see ground rule 8)
   vendor/body-muscles.umd.min.js   @emmorts/body-muscles 2.1.1 (Apache-2.0). Never edit
   fonts/archivo-variable.woff2     Archivo variable subset, axes wght 100-900 and wdth 62-125 (OFL)
   sw.js                   Cache-first service worker. VERSION and FILES list
@@ -48,7 +50,7 @@ Test setup, done once: `pip install -r requirements-dev.txt` then `python3 -m pl
 ## How app.js works
 
 - **Rendering:** each view is an HTML string built by `home()`, `planView()`, `dayView()` or `stats()`, then put into `<main id="app">` by `render()`. `render()` destroys and recreates the body-map chart each time. During a live workout, `paint()` updates the map, the Push/Pull/Legs/Core strip and the progress text in place without a full re-render.
-- **Events:** one delegated `click` listener routes on `data-a` attributes (`nav, begin, resume, delsave, fin, tog, add, open, back, sel, up, down, del, addex, exp, imp, gstep, year, theme, aux, pickm`). One `input` listener handles `data-f` fields (`s` = sets in a live workout; `name`, `sets` in the day editor). Dragging uses pointer events on `[data-drag]` handles.
+- **Events:** one delegated `click` listener routes on `data-a` attributes (`nav, begin, resume, delsave, fin, tog, add, open, back, sel, up, down, del, addex, exp, imp, gstep, year, theme, aux, pickm, wn`). One `input` listener handles `data-f` fields (`s` = sets in a live workout; `name`, `sets` in the day editor). Dragging uses pointer events on `[data-drag]` handles.
 - **Dialogs:** `ask(title, msg, buttons, extra)`. A button with `c:` needs a second tap and shows that text on the first tap; Discard uses this. `extra` is optional HTML above the buttons (the goal stepper), and `ask` returns the overlay so a button's `f` can read inputs from it.
 - **Long press:** holding a `.ring` for 450 ms opens `goalDialog()`; moving more than 10px cancels (so the row still scrolls). The click that can follow the release is swallowed once (within 300 ms) so it can't hit the new dialog.
 - **Globals:** `S` (state), `view` (`home|edit|stats`), `editDay` (0-6 or null), `cur` (expanded exercise id), `dr` (drag state), `lp` (long-press state), `yearOpen` (heatmap shows the year), `chart`, `tone` (the map's colour function), `theme` (`system|light|dark`) and `VR` (paint values for the split regions, keyed by clone class).
@@ -88,6 +90,8 @@ S = {
 - **Pause:** keeps the ticks, shows the banner "Workout paused. Your progress is kept." and a "Resume workout" button.
 - **Discard:** drops the workout and also deletes any saved log for today, so the Saved banner goes away.
 - **Rest day** (empty plan for today): a sleepy blue plate illustration with floating Zs, plus one of five rotating light-hearted messages. There is no button.
+
+**What's new** (requested 2026-12-01): when the app runs with a top `UPDATES` entry it hasn't shown on this device, it slides up a bottom sheet titled "What's new" with that entry's items (coloured dot, bold title, one-line description) and a "Got it" button. "Got it" or tapping outside closes it and stores the entry's `id` in localStorage `liftlog.seen` (per device, outside `S` and backups). A fresh install (nothing saved under `liftlog.v1`) doesn't get the sheet; it just records the id. An underlined "What's new in this version" link at the very bottom of Edit plan reopens it.
 
 **Toasts:** centred on screen, with a pop-in animation, gone after about 2.2 seconds.
 
@@ -182,6 +186,7 @@ python3 tests/test_flows.py              # begin/pause/resume/discard/save/delet
 python3 tests/test_stats.py              # this week's totals, goal rings, hold to edit a goal, heatmap and year,
                                          # goals in backups and in data saved before goals existed
 python3 tests/test_aux.py                # auxiliary muscles: editor chips, Today row and map, half sets in logs and Stats
+python3 tests/test_updates.py            # "What's new": shown once per summary, not on a fresh install, reopen link
 python3 tests/screenshots.py             # dark+light phone screenshots of every screen + contact sheets
 ```
 
@@ -195,7 +200,7 @@ The app is hosted on GitHub Pages from the `main` branch (Settings → Pages →
 
 1. Run `python3 tests/run_all.py` (all must pass) and `python3 tests/screenshots.py` (look at the images).
 2. Run `python3 tools/release.py`. It bumps `VERSION` in `app/sw.js` (for example `liftlog-v13` to `liftlog-v14`), then writes `dist/lift-log-app.zip` (the contents of `app/`) and `dist/lift-log-standalone.html` (everything inlined into one file). Commit the bumped `sw.js` with the change. `--no-bump` builds `dist/` only.
-3. Merge into `main`. Pages publishes it within about a minute ("pages build and deployment" on the Actions tab).
+3. The user opens a pull request from `dev` into `main` and merges it when they're happy with it; that's the release. Pages publishes it within about a minute ("pages build and deployment" on the Actions tab).
 4. The user then opens the app on the phone twice: the first open installs the new service worker, the second loads it. A new icon may need the app to be removed and reinstalled. Data is never affected, as long as the origin and path stay the same.
 5. If you add a file to `app/`, add it to `FILES` in `sw.js`. If any listed file is missing, the service worker install fails and phones silently keep the old version.
 
@@ -230,6 +235,7 @@ This is an earlier variant of the same app, published as a claude.ai artifact. I
 14. **Abs and Obliques remapped** from the user's annotated screenshots: the ab blocks are split out of `serratus-anterior` and `obliques` (`SPLITS` now takes several shapes per region).
 15. **Swap days by dragging:** dropping a workout on another workout day swaps them.
 16. **Abductors** added as a 19th muscle (Legs), mapped to the upper outer thigh strip split out of `quads`.
+17. **"What's new" sheet and the `dev` branch:** `app/updates.js` holds update summaries; the app shows the newest once after updating. Development moved to the `dev` branch.
 
 ## Ideas the user may ask for next (not built)
 

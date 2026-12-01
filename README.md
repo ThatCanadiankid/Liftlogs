@@ -177,12 +177,18 @@ npx prettier --write app/
 
 Settings are in `.prettierrc.json`; `.prettierignore` keeps the minified library out.
 
+### Update summaries ("What's new")
+
+`app/updates.js` lists what changed in each update, newest first. After the app updates on your phone, it shows the newest summary once in a "What's new" sheet. A fresh install doesn't get one. You can reread it from the "What's new in this version" link at the bottom of Edit plan.
+
+Development happens on the `dev` branch. Each change you'll notice adds a line to the top summary. When `dev` is ready, open a pull request into `main` and merge it: that publishes the update, and the summary is what you see when you next open the app. The next round of changes then starts a new summary.
+
 ### Making a change and publishing it
 
-1. Make the change on a branch and run `python3 tests/run_all.py` (everything must pass) and `python3 tests/screenshots.py` (look at the screenshots).
+1. Make the change on the `dev` branch, add a line to the top entry of `app/updates.js`, and run `python3 tests/run_all.py` (everything must pass) and `python3 tests/screenshots.py` (look at the screenshots).
 2. If you add a file to `app/`, also add it to the `FILES` list in `app/sw.js`. If a listed file is missing, phones silently keep the old version.
 3. Run `python3 tools/release.py` to bump the version, and commit the changed `app/sw.js` with the rest.
-4. Merge into `main`. Pages publishes it within a minute or so; then [get the update onto your phone](#getting-an-update-onto-your-phone).
+4. Open a pull request from `dev` into `main` and merge it. Pages publishes it within a minute or so; then [get the update onto your phone](#getting-an-update-onto-your-phone).
 
 ### Building a release
 

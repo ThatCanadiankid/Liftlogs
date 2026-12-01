@@ -1,0 +1,21 @@
+/*
+ * Update summaries shown once in a "What's new" sheet after the app updates (see whatsNew() in app.js).
+ * Newest first. The top entry describes the update being built on the dev branch: add a line to it for every
+ * change the user will notice. Once that branch is merged into main (the release), start a new entry above it
+ * with the next id. Ids are never reused; the app remembers the last one it showed (localStorage liftlog.seen).
+ */
+const UPDATES = [
+  {
+    id: 1,
+    items: [
+      [
+        'Swap workout days',
+        'In Edit plan, drag a workout onto another workout day and the two swap places. Dropping on a rest day still moves it.'
+      ],
+      [
+        'Abductors',
+        'A new Legs muscle for the outer hip and thigh. Pick it as a main or auxiliary muscle; it has its own ring and goal in Stats.'
+      ]
+    ]
+  }
+];

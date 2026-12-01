@@ -1181,6 +1181,53 @@ label {
   stroke-linecap: round;
   stroke-linejoin: round;
 }
+/* "What's new" sheet and the link to reopen it at the bottom of Edit plan */
+.wn ul {
+  display: grid;
+  gap: 14px;
+  margin: 18px 0 22px;
+}
+.wn li {
+  display: grid;
+  grid-template-columns: 10px 1fr;
+  column-gap: 12px;
+}
+.wn li::before {
+  content: '';
+  grid-row: span 2;
+  width: 10px;
+  height: 10px;
+  margin-top: 6px;
+  border-radius: 50%;
+  background: var(--g);
+}
+.wn li b {
+  font-size: 16px;
+}
+.wn li span {
+  color: var(--mut);
+  font-size: 14.5px;
+}
+.wn .ok {
+  width: 100%;
+  padding: 16px;
+  border-radius: 18px;
+  font-size: 16px;
+}
+.wnl {
+  display: block;
+  margin: 14px auto 0;
+  border: 0;
+  padding: 8px 12px;
+  background: none;
+  color: var(--mut);
+  font:
+    600 13.5px 'Archivo',
+    system-ui,
+    sans-serif;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
 .ov.low {
   align-items: flex-end;
   padding: 0;

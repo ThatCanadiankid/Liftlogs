@@ -10,7 +10,7 @@
  *   7. Edit plan and day editor (planView, dayView) and Stats (stats, goal rings, heatmap)
  *   8. Render and event handlers (render, click, input, change)
  *   9. Drag a workout day onto another day (move or swap); hold a goal ring to edit it
- *  10. Startup (stale workout clean-up, first render, storage persistence, service worker)
+ *  10. Startup (stale workout clean-up, first render, "What's new" sheet, storage persistence, service worker)
  * Views are re-rendered as HTML strings into <main id="app">; clicks are routed by data-a attributes.
  */
 
@@ -107,6 +107,7 @@ let S,
 try {
   S = JSON.parse(localStorage.getItem(LS));
 } catch (x) {}
+const firstRun = !S; // nothing saved yet: a fresh install, which doesn't need a "What's new" sheet
 S = S || {
   pm: 0,
   logs: {},
@@ -663,7 +664,8 @@ function planView() {
         : `<div class="day rest" data-day="${i}"><div class="mid"><div class="dn">${d}${b}</div><small>Rest day</small></div><button class="btn ico" data-a="add" data-day="${i}">${I.plus}Add workout</button></div>`;
     }).join('') +
     themeRow() +
-    BK
+    BK +
+    `<button class="wnl" data-a="wn">What’s new in this version</button>`
   );
 }
 const chips = x =>
@@ -936,7 +938,8 @@ document.addEventListener('click', ev => {
     editDay = null;
     cur = null;
     render();
-  } else if (a === 'pickm') pickMain();
+  } else if (a === 'wn') whatsNew();
+  else if (a === 'pickm') pickMain();
   else if (a === 'aux') {
     const x = S.plan[editDay].find(x => x.id === cur);
     if (!x) return;
@@ -1168,8 +1171,35 @@ document.addEventListener('contextmenu', ev => {
 });
 
 /* ---------- 10. Startup ---------- */
+/* "What's new": UPDATES (updates.js) lists update summaries, newest first. The first time the app runs with a new
+   top entry it shows that entry in a sheet, then remembers its id (per device, outside S and backups). */
+const SEEN = 'liftlog.seen';
+function whatsNew() {
+  const u = typeof UPDATES !== 'undefined' && UPDATES[0];
+  if (!u) return;
+  const o = document.createElement('div');
+  o.className = 'ov low';
+  o.innerHTML = `<div class="sheet wn" role="dialog" aria-modal="true" aria-label="What’s new"><div class="grab"></div><h2>What’s new</h2><p class="sub">Lift Log has been updated. Here’s what changed.</p><ul>${u.items.map(([t, d], i) => `<li style="--g:var(--c${i % 4})"><b>${e(t)}</b><span>${e(d)}</span></li>`).join('')}</ul><button class="btn ok">Got it</button></div>`;
+  const close = () => {
+    try {
+      localStorage.setItem(SEEN, String(u.id));
+    } catch (x) {}
+    o.remove();
+  };
+  o.addEventListener('click', ev => {
+    if (ev.target === o || ev.target.closest('.ok')) close();
+  });
+  document.body.appendChild(o);
+}
 if (S.active && S.active.date !== key(new Date())) finish(true);
 render();
+try {
+  const u = typeof UPDATES !== 'undefined' && UPDATES[0];
+  if (u && localStorage.getItem(SEEN) !== String(u.id)) {
+    if (firstRun) localStorage.setItem(SEEN, String(u.id));
+    else whatsNew();
+  }
+} catch (x) {}
 try {
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
 } catch (x) {}
