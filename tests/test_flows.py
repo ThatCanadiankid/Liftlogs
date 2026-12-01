@@ -101,8 +101,8 @@ def run(url):
         pg.click('.ex[data-id=e4]'); pg.wait_for_timeout(200)
         g0 = pg.evaluate("document.querySelector('.ex.sel').style.getPropertyValue('--g')")
         pg.click('.ex.sel .mainm'); pg.wait_for_timeout(350)
-        chk('the main-muscle sheet has 18 tiles in Push/Pull/Legs/Core, current one marked',
-            pg.locator('.sheet .tile').count() == 18
+        chk('the main-muscle sheet has 19 tiles in Push/Pull/Legs/Core, current one marked',
+            pg.locator('.sheet .tile').count() == 19
             and pg.evaluate("[...document.querySelectorAll('.sheet .tg')].map(t=>t.textContent).join()") == 'Push,Pull,Legs,Core'
             and pg.get_attribute('.sheet .tile.on', 'data-m') == 'Abs')
         pg.click('.sheet .tile[data-m="Chest"]'); pg.wait_for_timeout(200)
@@ -130,7 +130,7 @@ def run(url):
         chk('import restores the backup', S()['plan'][str(t)][0]['name'] == 'Restored Row')
 
         # stats and rest day
-        pg.click('nav [data-v=stats]'); chk('Stats shows the map, 18 goal rings and the heatmap', pg.locator('.stage #bm svg').count() > 0 and pg.locator('.ring').count() == 18 and pg.locator('.hm').count() == 1)
+        pg.click('nav [data-v=stats]'); chk('Stats shows the map, 19 goal rings and the heatmap', pg.locator('.stage #bm svg').count() > 0 and pg.locator('.ring').count() == 19 and pg.locator('.hm').count() == 1)
         seed(pg, {str(i): [] for i in range(7)}); pg.click('nav [data-v=home]'); pg.wait_for_timeout(300)
         chk('a rest day shows the rest screen and no button', pg.locator('.restbox').count() == 1 and pg.locator('.cta').count() == 0)
 

@@ -33,6 +33,7 @@ const M = [
   'Glutes',
   'Quads',
   'Adductors',
+  'Abductors',
   'Hamstrings',
   'Calves'
 ];
@@ -52,6 +53,7 @@ const GRP = {
   Glutes: 2,
   Quads: 2,
   Adductors: 2,
+  Abductors: 2,
   Hamstrings: 2,
   Calves: 2,
   Abs: 3,
@@ -198,6 +200,7 @@ const RG = {
   Glutes: ['gluteus-medius', 'gluteus-maximus'],
   Quads: ['quads', 'adductors', '@kp'],
   Adductors: ['hip-flexor'],
+  Abductors: ['@ab'], // the outer strip at the top of each thigh, split out of quads (user's screenshot, 2026-12-01)
   Hamstrings: ['hamstrings-medial', 'hamstrings-lateral'],
   Calves: ['calves-gastroc-medial', 'calves-gastroc-lateral', 'calves-soleus', 'tibialis-anterior', 'knee']
 };
@@ -213,7 +216,8 @@ const SPLITS = [
   // side pieces; obliques is the middle two rows of ab blocks (shapes 0, 1) plus one side piece. The ab blocks
   // become Abs; the side pieces stay and count as Obliques, with abs-upper (really the big lower side piece).
   { region: 'serratus-anterior', n: 4, take: [0], cls: 'ua' }, // top ab blocks = Abs
-  { region: 'obliques', n: 3, take: [0, 1], cls: 'ma' } // middle ab blocks = Abs
+  { region: 'obliques', n: 3, take: [0, 1], cls: 'ma' }, // middle ab blocks = Abs
+  { region: 'quads', n: 3, take: [1], cls: 'ab' } // upper outer thigh strip = Abductors; the rest stays Quads
 ];
 let chart = null,
   VR = {}, // paint value per split class, e.g. { fd: { i: 2, on: true } }, set by regionState()

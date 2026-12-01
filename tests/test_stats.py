@@ -32,7 +32,7 @@ def run(url):
         pg.click('nav [data-v=stats]'); pg.wait_for_timeout(500)
 
         # rings
-        chk('18 muscle rings, grouped Push/Pull/Legs/Core', pg.locator('.ring').count() == 18
+        chk('19 muscle rings, grouped Push/Pull/Legs/Core', pg.locator('.ring').count() == 19
             and pg.evaluate("[...document.querySelectorAll('.ring')].map(r=>r.dataset.m).slice(0,4).join()") == 'Chest,Front Delt,Lateral Delt,Triceps')
         c = ring('Chest'); chk('Chest counts only this week: 10/10, with the goal badge (%s)' % c, c['v'] == '10/10' and c['hit'] and c['badge'])
         l = ring('Lats'); chk('Lats %d/10, no badge (%s)' % (lats, l), l['v'] == '%d/10' % lats and not l['hit'] and not l['badge'])

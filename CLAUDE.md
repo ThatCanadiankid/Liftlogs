@@ -73,7 +73,7 @@ S = {
 - A fresh install seeds a sample plan (Mon/Wed/Fri). `fixState()` runs on load and after import: it makes sure plan keys 0-6 exist and that `goals` is an object, so saves and backups from before Stats still load. `goal(m)` reads a goal with the default.
 - If `active.date` isn't today when the app loads, the workout is finished quietly: it's saved if anything was ticked, otherwise dropped.
 - **Auxiliary muscles** (requested 2026-11-30): `muscle` is the exercise's main muscle, and the optional `aux` array lists auxiliary muscles (never the main one; `auxOf(x)` reads it safely, so older data without `aux` works). `muscleSets(items)` gives the main muscle the full sets and each auxiliary muscle `AUX` (0.5) of them: the user's example is 3 sets of close-grip bench = 3 Chest, 1.5 Front Delt, 1.5 Triceps. `setsByMuscle` is saved that way, so it can hold halves. Counts of sets *done* (the "Saved for today" banner, the Stats summary line, the heatmap shading) use `logSets()`, which sums real sets from `exercises`, not `setsByMuscle`. The Push/Pull/Legs/Core strip and the plan mix bar count the main muscle only. The Today map shows auxiliary muscles in a muted shade (details under "Today's colours").
-- `muscle` is one of the 18 names in `M`: Chest, Front Delt, Lateral Delt, Rear Delt, Biceps, Triceps, Forearms, Abs, Obliques, Traps, Upper Back, Lats, Lower Back, Glutes, Quads, Adductors, Hamstrings, Calves.
+- `muscle` is one of the 19 names in `M`: Chest, Front Delt, Lateral Delt, Rear Delt, Biceps, Triceps, Forearms, Abs, Obliques, Traps, Upper Back, Lats, Lower Back, Glutes, Quads, Adductors, Abductors, Hamstrings, Calves. Abductors was added on 2026-12-01; adding a muscle needs no migration (its goal defaults to 10).
 - Stats reads `logs` by date key (`thisWeek()` compares `monday()` of each date), not the stored `week` field.
 
 ## Behaviour (all requested by the user; keep it)
@@ -99,7 +99,7 @@ S = {
   - On pick-up, the card lifts and scales up with a deeper shadow, and its slot becomes a dashed empty placeholder.
   - While dragging, the card tilts with horizontal movement, rest days pulse softly, and the hovered day (rest or filled) gets a solid outline and a glow. On Android, it vibrates on pick-up, on hover and on drop.
   - On drop, the card slides into its new slot and settles flat, the target day plays a bounce with a ring flash, and the toast "Moved to Tuesday" (or whichever day) appears. On a swap, the other workout's card slides into the dragged card's old slot at the same time (`.swapping`), both days bounce, and the toast reads "Swapped Monday and Wednesday". Dropping on nothing glides the card back.
-- **Day editor:** opened with Edit or Add workout. There's a back link to all days, and the exercises are listed with numbered discs in their group colour; collapsed rows read "Chest + Front Delt, Triceps, 4 sets". Tapping one expands it to the main muscle, Name, Auxiliary muscles (toggle chips for the other 17 muscles in group order, "count as half a set"), Default sets, and Up / Down / Delete. Picking an auxiliary muscle as the main one removes it from the auxiliary list. **The main muscle is "front and center"** (requested 2026-11-30, and the user asked that it not look like the auxiliary chips): a large button at the top of the open exercise, tinted in the group colour, with a weight-plate disc (`PLATE`), "Main muscle", the name in wide heavy type, a group pill and a chevron. It opens `pickMain()`, a bottom sheet titled "Main muscle" with 18 large tiles (plate disc + name) in two columns under Push/Pull/Legs/Core headings; the current one is filled with its group colour and ticked. Tapping a tile saves and closes; tapping outside closes. "Add exercise" adds a new one and focuses its name. Exercises with an empty name are removed when you leave the day.
+- **Day editor:** opened with Edit or Add workout. There's a back link to all days, and the exercises are listed with numbered discs in their group colour; collapsed rows read "Chest + Front Delt, Triceps, 4 sets". Tapping one expands it to the main muscle, Name, Auxiliary muscles (toggle chips for the other 18 muscles in group order, "count as half a set"), Default sets, and Up / Down / Delete. Picking an auxiliary muscle as the main one removes it from the auxiliary list. **The main muscle is "front and center"** (requested 2026-11-30, and the user asked that it not look like the auxiliary chips): a large button at the top of the open exercise, tinted in the group colour, with a weight-plate disc (`PLATE`), "Main muscle", the name in wide heavy type, a group pill and a chevron. It opens `pickMain()`, a bottom sheet titled "Main muscle" with 19 large tiles (plate disc + name) in two columns under Push/Pull/Legs/Core headings; the current one is filled with its group colour and ticked. Tapping a tile saves and closes; tapping outside closes. "Add exercise" adds a new one and focuses its name. Exercises with an empty name are removed when you leave the day.
 - **Backup & restore:** a collapsible row at the bottom of Edit plan. Export uses the Web Share sheet if available, otherwise downloads `lift-log-backup-YYYY-MM-DD.json`. Import asks for confirmation, then replaces all data. The user once asked for this to be "more discreet". The redesign then made it so faint they thought it was gone, so it's now a clear but quiet full-width row. Keep it findable.
 
 **Stats** (requested 2026-11-30): this week means Monday to Sunday of the current week, and only saved logs count (an active or paused workout doesn't).
@@ -125,9 +125,9 @@ The concept: Olympic weight-plate colours code the muscle groups, and that codin
 - **Groups:** `GN = ['Push','Pull','Legs','Core']` and the `GRP` map from muscle to group.
   - Push: Chest, Front Delt, Lateral Delt, Triceps.
   - Pull: Rear Delt, Biceps, Forearms, Traps, Upper Back, Lats, Lower Back. The user moved Lower Back to Pull.
-  - Legs: Glutes, Quads, Adductors, Hamstrings, Calves.
+  - Legs: Glutes, Quads, Adductors, Abductors, Hamstrings, Calves.
   - Core: Abs, Obliques.
-- **Group-colour helpers:** `gi(m)` returns a muscle's group, `gs(m)` gives the inline style (`--g`, `--on`) for an element. `MG` is the 18 muscles in Push/Pull/Legs/Core order.
+- **Group-colour helpers:** `gi(m)` returns a muscle's group, `gs(m)` gives the inline style (`--g`, `--on`) for an element. `MG` is the 19 muscles in Push/Pull/Legs/Core order.
 - **Type:** Archivo variable for everything. Headings and numerals use `font-stretch:125%` and weight 800 (wide and heavy), and body text uses normal width. Use sentence case, no all-caps labels, and no emoji in the interface (the original emoji were replaced with SVG illustrations).
 - **Shapes:** large radii (cards 22-26px, stage 32px, pills), no stacks of identical shadowed cards, and SVG icons drawn inline in `app.js` (the `I`, `CK`, `GRIP`, `SLEEP`, `BARS` constants).
 - **Motion:** only in response to the user's actions (stamp on tick, dialog pop, drag, toast), apart from the rest-day Zs. `prefers-reduced-motion` turns all of it off. `:focus-visible` outlines are kept.
@@ -145,7 +145,8 @@ The map uses `BodyChart` from `@emmorts/body-muscles` 2.1.1, created in `mount()
   - Traps = `traps-upper` + `shoulder-front` (`shoulder-front` is the front view of the upper trap).
   - Upper Back = `traps-mid` + `traps-lower`.
   - Lats = `lats-mid` + `lats-lower`.
-  - Quads = `quads` + `adductors` (the inner quad strips) + `@kp` (kneecaps).
+  - Quads = `quads` (minus the abductor strip) + `adductors` (the inner quad strips) + `@kp` (kneecaps).
+  - Abductors = `@ab`: the upper outer strip at the top of each thigh in the front view, split out of `quads` (the user circled it on 2026-12-01).
   - Adductors = `hip-flexor` (the inner-thigh triangles).
   - Calves = the gastrocnemius regions + `calves-soleus` + `tibialis-anterior` + `knee` (the two thin slivers beside each kneecap).
   - Triceps = `triceps-long` + `triceps-lateral` + `@ts` (the thin outer arm sliver in the front view) + `elbow`.
@@ -158,6 +159,7 @@ The map uses `BodyChart` from `@emmorts/body-muscles` 2.1.1, created in `mount()
   - `knee` (3 shapes): the kneecap triangle clone `.kp` becomes part of Quads (`@kp`); the two side slivers stay `knee`, which counts as Calves.
   - `biceps` (3 shapes): the thin outer sliver clone `.ts` becomes part of Triceps (`@ts`); the other two stay Biceps.
   - `serratus-anterior` (4 shapes): shape 0, the top pair of ab blocks, clone `.ua` becomes part of Abs (`@ua`); shapes 1-3, the upper side pieces, stay and count as Obliques.
+  - `quads` (3 shapes): shape 1, the upper outer strip at the hip, clone `.ab` becomes Abductors (`@ab`); shapes 0 and 2 stay Quads.
   - `obliques` (3 shapes): shapes 0 and 1, the middle two rows of ab blocks, clone `.ma` becomes part of Abs (`@ma`); shape 2, a side piece, stays and counts as Obliques.
   - `bodyState()` totals the `@` regions like any other region and stores their colour codes in `VR`. `paintSplits()` paints the clones from `VR`. It has to set the "selected" stroke and filter itself, because the library doesn't manage the clones.
   - **Recipe for a new split:** render the region's shapes one at a time to see which is which, add a row to `SPLITS`, put `'@<cls>'` in the right `RG` entry, then update `test_splits.py` and `EXPECTED` in `test_muscle_counts.py`.
@@ -174,7 +176,7 @@ The map uses `BodyChart` from `@emmorts/body-muscles` 2.1.1, created in `mount()
 ```
 python3 tests/run_all.py                 # every test, against app/ and against the single-file standalone build
 python3 tests/test_muscle_counts.py      # lit shapes per muscle (add --shots to save each map to tests/shots/)
-python3 tests/test_splits.py             # Front/Lateral Delt, kneecap, triceps-sliver and ab-block splits
+python3 tests/test_splits.py             # Front/Lateral Delt, kneecap, triceps-sliver, ab-block and abductor splits
 python3 tests/test_flows.py              # begin/pause/resume/discard/save/delete-save, legend, stale workout,
                                          # drag, day editor, backup export/import, stats, rest day
 python3 tests/test_stats.py              # this week's totals, goal rings, hold to edit a goal, heatmap and year,
@@ -227,6 +229,7 @@ This is an earlier variant of the same app, published as a claude.ai artifact. I
 13. **Muted auxiliary muscles and the main-muscle picker:** on Today, auxiliary muscles light in a muted shade and switch to full colour if they're also a ticked main muscle. The main-muscle dropdown became a large button that opens a sheet of tiles. (A version where auxiliary muscles didn't light at all was tried and undone at the user's request.)
 14. **Abs and Obliques remapped** from the user's annotated screenshots: the ab blocks are split out of `serratus-anterior` and `obliques` (`SPLITS` now takes several shapes per region).
 15. **Swap days by dragging:** dropping a workout on another workout day swaps them.
+16. **Abductors** added as a 19th muscle (Legs), mapped to the upper outer thigh strip split out of `quads`.
 
 ## Ideas the user may ask for next (not built)
 

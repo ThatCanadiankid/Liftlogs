@@ -7,7 +7,7 @@ SHOTS = os.path.join(ROOT, 'tests', 'shots')
 PHONE = dict(viewport={'width': 390, 'height': 844}, device_scale_factor=2)
 
 MUSCLES = ['Chest', 'Front Delt', 'Lateral Delt', 'Rear Delt', 'Biceps', 'Triceps', 'Forearms', 'Abs', 'Obliques',
-           'Traps', 'Upper Back', 'Lats', 'Lower Back', 'Glutes', 'Quads', 'Adductors', 'Hamstrings', 'Calves']
+           'Traps', 'Upper Back', 'Lats', 'Lower Back', 'Glutes', 'Quads', 'Adductors', 'Abductors', 'Hamstrings', 'Calves']
 
 
 @contextlib.contextmanager
@@ -58,7 +58,7 @@ LIT_JS = """()=>{const all=[...document.querySelectorAll('#bm svg path')].filter
  const f=p=>getComputedStyle(p).fill,cnt={};all.forEach(p=>cnt[f(p)]=(cnt[f(p)]||0)+1);
  const base=Object.entries(cnt).sort((a,b)=>b[1]-a[1])[0][0],lit=all.filter(p=>f(p)!==base);
  return {lit:lit.length,total:all.length,xs:lit.map(p=>Math.round(p.getBBox().x*10)/10).sort((a,b)=>a-b),
-  clones:Object.fromEntries(['fd','kp','ts','ua','ma'].map(c=>[c,document.querySelectorAll('#bm path.'+c).length]))}}"""
+  clones:Object.fromEntries(['fd','kp','ts','ua','ma','ab'].map(c=>[c,document.querySelectorAll('#bm path.'+c).length]))}}"""
 
 
 def lit(page, wait=450):

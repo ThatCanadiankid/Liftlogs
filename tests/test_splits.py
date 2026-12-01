@@ -23,9 +23,9 @@ def run(url):
         items = [ex(1, 'Overhead Press', 'Front Delt', 3), ex(2, 'Lateral Raise', 'Lateral Delt', 3),
                  ex(3, 'Squat', 'Quads', 3), ex(4, 'Calf Raise', 'Calves', 3),
                  ex(5, 'Curl', 'Biceps', 3), ex(6, 'Pushdown', 'Triceps', 3),
-                 ex(7, 'Crunch', 'Abs', 3), ex(8, 'Side Bend', 'Obliques', 3)]
+                 ex(7, 'Crunch', 'Abs', 3), ex(8, 'Side Bend', 'Obliques', 3), ex(9, 'Hip Abduction', 'Abductors', 3)]
         seed(pg, plan_with(items))
-        chk('clones exist before the workout starts', lit(pg, 100)['clones'] == {'fd': 2, 'kp': 2, 'ts': 2, 'ua': 2, 'ma': 2})
+        chk('clones exist before the workout starts', lit(pg, 100)['clones'] == {'fd': 2, 'kp': 2, 'ts': 2, 'ua': 2, 'ma': 2, 'ab': 2})
         begin(pg)
         cl = lambda c: pg.evaluate(CLONE_LIT, c)
         tick = lambda i: (pg.click('.row:nth-child(%d) .chk' % i), pg.wait_for_timeout(450))
@@ -36,7 +36,8 @@ def run(url):
         chk('Front and Lateral Delt share no shape', not set(r1['xs']) & set(r2['xs']))
         tick(2)
         # knees
-        tick(3); chk('Quads lights the kneecaps (.kp)', cl('kp')); tick(3)
+        tick(3); chk('Quads lights the kneecaps (.kp) but not the abductor strip (.ab)', cl('kp') and not cl('ab')); tick(3)
+        tick(9); chk('Abductors lights only the abductor strip (2 shapes)', cl('ab') and lit(pg, 0)['lit'] == 2); tick(9)
         tick(4); chk('Calves does not light the kneecaps', not cl('kp')); tick(4)
         # arms
         tick(6); chk('Triceps lights the outer arm sliver (.ts)', cl('ts')); tick(6)
@@ -51,7 +52,7 @@ def run(url):
         pg.click('[data-a=fin]'); pg.click('.dlg .btn:has-text("Pause")'); pg.wait_for_timeout(300)
         pg.click('[data-a=resume]'); r = lit(pg)
         chk('after pause and resume the clones are rebuilt and lit (%s, lit %d)' % (r['clones'], r['lit']),
-            r['clones'] == {'fd': 2, 'kp': 2, 'ts': 2, 'ua': 2, 'ma': 2} and cl('fd'))
+            r['clones'] == {'fd': 2, 'kp': 2, 'ts': 2, 'ua': 2, 'ma': 2, 'ab': 2} and cl('fd'))
         b.close()
     if errs: print('  page errors:', errs)
     return all(res) and not errs
