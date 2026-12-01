@@ -58,7 +58,7 @@ LIT_JS = """()=>{const all=[...document.querySelectorAll('#bm svg path')].filter
  const f=p=>getComputedStyle(p).fill,cnt={};all.forEach(p=>cnt[f(p)]=(cnt[f(p)]||0)+1);
  const base=Object.entries(cnt).sort((a,b)=>b[1]-a[1])[0][0],lit=all.filter(p=>f(p)!==base);
  return {lit:lit.length,total:all.length,xs:lit.map(p=>Math.round(p.getBBox().x*10)/10).sort((a,b)=>a-b),
-  clones:{fd:document.querySelectorAll('#bm path.fd').length,kp:document.querySelectorAll('#bm path.kp').length,ts:document.querySelectorAll('#bm path.ts').length}}}"""
+  clones:Object.fromEntries(['fd','kp','ts','ua','ma'].map(c=>[c,document.querySelectorAll('#bm path.'+c).length]))}}"""
 
 
 def lit(page, wait=450):

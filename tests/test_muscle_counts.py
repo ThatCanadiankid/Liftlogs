@@ -8,8 +8,9 @@ from playwright.sync_api import sync_playwright
 from helpers import APP, MUSCLES, PHONE, SHOTS, begin, ex, lit, plan_with, seed, serve
 
 # Number of lit paths (left + right sides, front and back views) per muscle, verified visually 2026-11-30.
+# Abs and Obliques were remapped from the user's annotated screenshots (Abs = the centre column, Obliques = the sides).
 EXPECTED = {'Chest': 4, 'Front Delt': 2, 'Lateral Delt': 2, 'Rear Delt': 4, 'Biceps': 2, 'Triceps': 8,
-            'Forearms': 6, 'Abs': 4, 'Obliques': 4, 'Traps': 4, 'Upper Back': 4, 'Lats': 4, 'Lower Back': 5,
+            'Forearms': 6, 'Abs': 6, 'Obliques': 6, 'Traps': 4, 'Upper Back': 4, 'Lats': 4, 'Lower Back': 5,
             'Glutes': 4, 'Quads': 6, 'Adductors': 2, 'Hamstrings': 4, 'Calves': 10}
 
 

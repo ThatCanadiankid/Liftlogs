@@ -79,10 +79,19 @@ def run(url):
         pg.click('[data-a=open][data-day="%d"]' % rest_day); pg.wait_for_timeout(200)
         pg.click('.ex[data-id=e4]'); pg.wait_for_timeout(200)
         g0 = pg.evaluate("document.querySelector('.ex.sel').style.getPropertyValue('--g')")
-        pg.select_option('.ex.sel select', 'Chest'); pg.wait_for_timeout(100)
+        pg.click('.ex.sel .mainm'); pg.wait_for_timeout(350)
+        chk('the main-muscle sheet has 18 tiles in Push/Pull/Legs/Core, current one marked',
+            pg.locator('.sheet .tile').count() == 18
+            and pg.evaluate("[...document.querySelectorAll('.sheet .tg')].map(t=>t.textContent).join()") == 'Push,Pull,Legs,Core'
+            and pg.get_attribute('.sheet .tile.on', 'data-m') == 'Abs')
+        pg.click('.sheet .tile[data-m="Chest"]'); pg.wait_for_timeout(200)
         g1 = pg.evaluate("document.querySelector('.ex.sel').style.getPropertyValue('--g')")
         chk('changing the muscle re-tints the card (%s -> %s)' % (g0, g1), g0 != g1 and g1 == 'var(--c0)')
-        chk('muscle select is grouped Push/Pull/Legs/Core', pg.locator('.ex.sel select optgroup').count() == 4)
+        chk('picking a tile closes the sheet and saves the main muscle', pg.locator('.sheet').count() == 0
+            and S()['plan'][str(rest_day)][3]['muscle'] == 'Chest' and pg.inner_text('.ex.sel .mainm b') == 'Chest')
+        pg.click('.ex.sel .mainm'); pg.wait_for_timeout(350); pg.mouse.click(195, 20); pg.wait_for_timeout(150)
+        chk('tapping outside the sheet closes it without a change', pg.locator('.sheet').count() == 0
+            and S()['plan'][str(rest_day)][3]['muscle'] == 'Chest')
         pg.click('.ex.sel [data-a=up]'); pg.wait_for_timeout(150)
         chk('Up moves the exercise', S()['plan'][str(rest_day)][2]['id'] == 'e4')
         pg.click('[data-a=addex]'); pg.wait_for_timeout(200); pg.keyboard.type('Dips'); pg.wait_for_timeout(100)
