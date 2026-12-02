@@ -754,7 +754,7 @@ function settingsView() {
       `<button class="lgb" data-a="${a}">${icon}<span><b>${title}</b><small>${sub}</small></span><svg class="cv" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>`;
   return (
     `<button class="back" data-a="nav" data-v="${prevView}">${I.back}Back</button><div class="hd"><h1>Settings</h1></div>` +
-    `<div class="prof">${avatar(m, 'lg')}<span><b>${e(m.name || 'You')}</b><small>${acct ? e(m.email) : 'Saved on this phone'}</small>${acct ? `<small id="syncmsg">${e(syncLine())}</small>` : ''}</span></div>` +
+    `<div class="prof">${avatar(m, 'big')}<span><b>${e(m.name || 'You')}</b><small>${acct ? e(m.email) : 'Saved on this phone'}</small>${acct ? `<small id="syncmsg">${e(syncLine())}</small>` : ''}</span></div>` +
     `<label>Display name</label><input class="f" data-f="pname" value="${e(S.profile.name || '')}" placeholder="${e((LLStore.account && LLStore.account.name) || 'Your name')}" maxlength="40" autocomplete="off">` +
     `<label>Colour</label><div class="sws" role="radiogroup" aria-label="Profile colour">${[0, 1, 2, 3]
       .map(
@@ -1223,9 +1223,11 @@ document.addEventListener('input', ev => {
     S.profile.name = v.slice(0, 40);
     save();
     paintMe();
-    const av = document.querySelector('.prof');
-    if (av)
-      av.outerHTML = `<div class="prof">${avatar(me(), 'lg')}${av.querySelector('span:last-child').outerHTML}</div>`;
+    const card = document.querySelector('.prof');
+    if (card) {
+      card.querySelector('.av').outerHTML = avatar(me(), 'big');
+      card.querySelector('b').textContent = me().name || 'You';
+    }
     return;
   }
   if (f === 's') {

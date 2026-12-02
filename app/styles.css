@@ -1223,13 +1223,13 @@ body.hasme main {
   stroke-width: 2.2;
   stroke-linecap: round;
 }
-.av.lg {
+.av.big {
   width: 64px;
   height: 64px;
   font-size: 28px;
   flex: none;
 }
-.av.lg svg {
+.av.big svg {
   width: 34px;
   height: 34px;
 }

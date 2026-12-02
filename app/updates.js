@@ -6,6 +6,15 @@
  */
 const UPDATES = [
   {
+    id: 3,
+    items: [
+      [
+        'Settings fixes',
+        'Your initial is now centred in the profile picture, and your name on the profile updates as you type it.'
+      ]
+    ]
+  },
+  {
     id: 2,
     items: [
       [
