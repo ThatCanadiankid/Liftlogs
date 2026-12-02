@@ -9,16 +9,16 @@ const UPDATES = [
     id: 2,
     items: [
       [
-        'Your workouts in your Google Drive',
-        'Sign in with Google and Lift Log keeps your plan, workouts and goals in a private folder in your own Google Drive that only the app can open. Nobody else can see them.'
+        'Sign in with Google',
+        'Lift Log now uses your Google account. Your plan, workouts, goals and profile are saved to it.'
       ],
       [
         'Use it on more than one phone',
-        'Sign in with the same Google account on another phone and everything is there. Changes made offline or on two phones are merged.'
+        'Sign in with the same account on another phone and everything is there. Changes made offline or on two phones are combined.'
       ],
       [
-        'Sync status',
-        'A small pill at the top shows Synced, Syncing or Offline. If it says Reconnect, tap it. Sign out from Edit plan, Advanced settings.'
+        'Settings',
+        'Tap the round button with your initial, top right, for Settings: your profile, a display name and colour, theme, saved workouts, backup and sign out.'
       ]
     ]
   },

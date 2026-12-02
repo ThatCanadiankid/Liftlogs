@@ -55,10 +55,17 @@ The bottom dock has three tabs: **Edit** (left), **Today** (centre) and **Stats*
 - **Edit** opens a day. Tap an exercise to change its main muscle, name, auxiliary muscles or default number of sets, move it up or down, or delete it. The main muscle is the big coloured button at the top: tap it to pick from all 19 muscles.
 - **Auxiliary muscles:** an exercise has one main muscle and can also work others. For close-grip bench press, pick Chest as the main muscle and tap the Front Delt and Triceps chips. Auxiliary muscles count as half the sets in Stats: 3 sets of close-grip bench logs 3 sets for Chest and 1.5 each for Front Delt and Triceps. On the body map during a workout they light up in a muted shade of their colour; if a muscle is also the main muscle of another ticked exercise, it shows in full colour. Totals of sets done (the "Saved for today" banner, the weekly summary, the calendar) count each set once. **Add exercise** adds a new one. Exercises with no name are removed when you leave the day.
 - **Add workout** on a rest day starts a new workout for that day.
-- **Advanced settings**, the row at the bottom of the page, holds the theme picker, saved-workout editing and Backup & restore.
-- **Theme** (in Advanced settings): **System** follows your phone's light or dark setting, **Light** and **Dark** stick to one. The choice is saved on this phone only (it isn't part of backups).
-- **Edit a saved workout** (in Advanced settings): pick a past day to fix what was logged, with the same editor as a plan day. Change muscles (including adding auxiliary muscles to workouts saved before they existed), sets, whether each exercise was done, or add and remove exercises. Stats update to match.
-- **Backup & restore** is in Advanced settings (see [Where your data lives](#where-your-data-lives)).
+
+### Settings
+
+Tap the round profile button at the top right of any screen (your initial, in your colour).
+
+- **Profile:** your name and Google account. Change your **display name** and **colour** here; they follow you to every phone you sign in on.
+- **Appearance:** **System** follows your phone's light or dark setting; **Light** and **Dark** stick to one. Saved with your account.
+- **Edit a saved workout:** pick a past day to fix what was logged, with the same editor as a plan day. Change muscles (including adding auxiliary muscles to workouts saved before they existed), sets, whether each exercise was done, or add and remove them. Stats update to match.
+- **Backup & restore** (see [Where your data lives](#where-your-data-lives)).
+- **What's new** shows the latest update summary again.
+- **Sign out.**
 
 ### Stats
 
@@ -82,23 +89,24 @@ Goals are saved with the rest of your data and are included in backups. Backups 
 
 ## Where your data lives
 
-- **In your own Google Drive** (once Google sign-in is set up; see [SETUP.md](SETUP.md)). You sign in with Google, and the plan, the workout in progress, your saved workouts and your goals are kept in your Drive's hidden **app data folder**: a private folder only Lift Log can open. It doesn't show up in your Drive, and nobody else can read it, including whoever runs the app. There's no server: the app talks to Google straight from your phone, and nothing (no analytics, no error reporting) is sent anywhere else.
+- **With your Google account** (once Google sign-in is set up; see [SETUP.md](SETUP.md)). You sign in with Google, and the plan, your saved workouts, your goals and your profile (name, colour, theme) are kept in your Google Drive's hidden app data folder, which only Lift Log can open. There's no server: the app talks to Google straight from your phone, and nothing (no analytics, no error reporting) is sent anywhere else.
+- **The workout in progress stays on the phone.** It isn't saved to your account until you finish it with Save.
 - **Several phones:** sign in with the same Google account and they share everything. Changes made offline or on two phones at once are merged (see [How syncing works](#how-syncing-works)).
 - **On the phone:** a copy is cached for speed and for working offline. It's disposable: if it's cleared, sign in again and everything comes back from Drive (only changes that hadn't synced yet would be lost). Signing out removes it.
 - **Before sign-in was set up** (and in the single-file standalone build), everything lived only in the phone's browser storage. The first time you sign in, those workouts are moved into your Drive, and removed from the phone only once Drive has them.
 - **Updates don't touch your data.** New versions of the app keep everything, as long as the address stays the same.
 - **Things that delete it:** deleting the app's data from your Google Drive (Drive → Settings → Manage apps → Lift Log → Delete hidden app data), or deleting your Google account. Clearing the phone's browser data only removes the cached copy.
-- **Back up now and then:** **Edit → Advanced settings → Backup & restore → Export** shares or downloads a JSON file with everything in it. **Import** restores a backup and replaces what's on the device. The same file moves your data to another phone.
+- **Back up now and then:** **Settings → Backup & restore → Export** shares or downloads a JSON file with everything in it. **Import** restores a backup and replaces what's on the device. The same file moves your data to another phone.
 - The site address is public: anyone with the link can open the app, but they'd only see their own empty copy.
 - All GitHub Pages sites under `thatcanadiankid.github.io` share one browser storage area. Lift Log keeps everything under its own keys (`liftlog.*`), so this only matters if another of your Pages sites used the same keys.
 
 ### How syncing works
 
-- The app works on your data in memory and saves to Drive about a second and a half after you stop changing things. The pill at the top of the page shows **Synced**, **Syncing**, **Offline**, **Reconnect** or **Sync error**; tap it for details.
-- Your data is four small files: the plan, saved workouts, goals and the workout in progress. Before writing, the app checks whether another phone changed the file since it last looked. If so, it merges: each plan day, each saved workout and each goal is merged on its own, so changes to different days or dates never clash. If the same day was changed on two phones, the more recent change wins; if one phone deleted something the other changed, the change wins.
+- The app works on your data in memory and saves to your account about a second and a half after you stop changing things. A small dot on the profile button shows it: green saved, blue saving. If something's wrong, a chip appears beside it: **Offline**, **Sign in again** (tap it) or **Not saved** (tap for details).
+- Your data is four small files: the plan, saved workouts, goals and your profile. Before writing, the app checks whether another phone changed the file since it last looked. If so, it merges: each plan day, each saved workout and each goal is merged on its own, so changes to different days or dates never clash. If the same day was changed on two phones, the more recent change wins; if one phone deleted something the other changed, the change wins.
 - **Offline:** keep using the app; changes wait on the phone and sync when you're back online.
-- **Reconnect:** Google's sign-in for apps without a server hands out access for about an hour at a time. The app renews it in the background, but browsers sometimes block that (especially right after you open the app), and then the pill says **Reconnect**: tap it. Nothing is lost meanwhile.
-- **Drive full:** if your Google storage is full, the pill shows an error; your changes stay on the phone until there's room.
+- **Reconnect:** Google's sign-in for apps without a server hands out access for about an hour at a time. The app renews it in the background, but browsers sometimes block that (especially right after you open the app), and then the chip says **Sign in again**: tap it. Nothing is lost meanwhile.
+- **Storage full:** if your Google storage is full, the chip says **Not saved**; your changes stay on the phone until there's room.
 
 ## How the site is published
 
@@ -201,7 +209,7 @@ Settings are in `.prettierrc.json`; `.prettierignore` keeps the minified library
 
 ### Update summaries ("What's new")
 
-`app/updates.js` lists what changed in each update, newest first. After the app updates on your phone, it shows the newest summary once in a "What's new" sheet. A fresh install doesn't get one. You can reread it from the "What's new in this version" link at the bottom of Edit plan.
+`app/updates.js` lists what changed in each update, newest first. After the app updates on your phone, it shows the newest summary once in a "What's new" sheet. A fresh install doesn't get one. You can reread it from **Settings → What's new**.
 
 Development happens on the `dev` branch. Each change you'll notice adds a line to the top summary. When `dev` is ready, open a pull request into `main` and merge it: that publishes the update, and the summary is what you see when you next open the app. The next round of changes then starts a new summary.
 
