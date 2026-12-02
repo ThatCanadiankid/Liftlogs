@@ -10,6 +10,8 @@
  *          purely for speed and offline use. It's disposable: if it's wiped, signing in loads everything from Drive
  *          again (only changes not yet synced would be lost). Data saved before sync ('liftlog.v1') is merged into
  *          Drive on first sign-in and removed from the device only after it has been written.
+ *          The workout in progress (S.active) is never synced: it's kept on this device only ('liftlog.active'),
+ *          is expendable, and is cleared on sign-out.
  * 'local'  (no client ID, or a file:// page) Exactly the old behaviour: S in localStorage 'liftlog.v1', no sign-in.
  *
  * Status (onStatus): 'local' | 'syncing' | 'synced' | 'offline' | 'reconnect' | 'error' (with a message).
@@ -17,6 +19,7 @@
 const LLStore = (() => {
   const LEGACY = 'liftlog.v1',
     CACHE = 'liftlog.cache',
+    ACTIVE = 'liftlog.active', // the workout in progress: this device only, never synced
     C = LLSync.COLLECTIONS,
     FILE = c => c + '.json';
   const mode = LL_CONFIG.googleClientId && /^https?:$/.test(location.protocol) ? 'drive' : 'local';
@@ -67,19 +70,31 @@ const LLStore = (() => {
   }
   const persist = () =>
     write(CACHE, { v: 1, account, pm, local, base, rev, ids, dirty: [...dirty], legacyPending });
-  const toS = () => LLSync.join(Object.fromEntries(C.map(c => [c, local[c].items])), pm);
+  let active = null,
+    activeJson = 'null'; // what's in localStorage, to spot in-place edits of the same object
+  const toS = () => ({ ...LLSync.join(Object.fromEntries(C.map(c => [c, local[c].items])), pm), active });
+  const keepActive = a => {
+    active = a || null;
+    activeJson = JSON.stringify(active);
+    if (active) write(ACTIVE, active);
+    else drop(ACTIVE);
+  };
   const blank = () => Object.fromEntries(C.map(c => [c, { items: {}, stamps: {} }]));
 
-  /* Record S's current contents: restamp changed keys and mark their collections for syncing. */
+  /* Record S's current contents: restamp changed keys and mark their collections for syncing. Returns whether
+     anything synced changed. */
   function absorb(next, now) {
     const parts = LLSync.split(next);
+    let changed = false;
     for (const c of C) {
       const prev = local[c] || { items: {}, stamps: {} };
       if (LLSync.same(prev.items, parts[c])) continue;
       local[c] = { items: parts[c], stamps: LLSync.restamp(prev.items, prev.stamps, parts[c], now) };
       dirty.add(c);
       ver[c] = (ver[c] || 0) + 1;
+      changed = true;
     }
+    return changed;
   }
 
   /* Sync one collection: pull and merge if Drive changed since our base, then push if anything differs. */
@@ -177,31 +192,28 @@ const LLStore = (() => {
           setStatus(
             readOnly.size ? 'error' : 'synced',
             readOnly.size
-              ? 'Some data was saved by a newer version of Lift Log. Reload to update the app.'
+              ? 'Your account was used with a newer version of Lift Log. Reopen the app to update it.'
               : ''
           );
         } catch (e) {
           persist();
           if (e.offline) setStatus('offline');
           else if (e.auth)
-            setStatus(
-              'reconnect',
-              'Reconnect to Google to keep syncing. Your changes are kept on this phone.'
-            );
+            setStatus('reconnect', 'You were signed out. Tap to sign in again; nothing you’ve done is lost.');
           else if (e.quota)
             setStatus(
               'error',
-              'Your Google Drive is full. Free up space to keep syncing; your changes are kept on this phone.'
+              'Your Google storage is full, so changes can’t be saved to your account. They’re kept on this phone until there’s room.'
             );
           else if (e.newer)
             setStatus(
               'error',
-              'Some data was saved by a newer version of Lift Log. Reload to update the app.'
+              'Your account was used with a newer version of Lift Log. Reopen the app to update it.'
             );
           else
             setStatus(
               'error',
-              'Couldn’t sync with Google Drive. It will try again; your changes are kept on this phone.'
+              'Couldn’t save to your account. It will try again; your changes are kept on this phone.'
             );
           break;
         }
@@ -237,7 +249,7 @@ const LLStore = (() => {
 
   if (mode === 'drive') {
     LLAuth.onLost(() =>
-      setStatus('reconnect', 'Reconnect to Google to keep syncing. Your changes are kept on this phone.')
+      setStatus('reconnect', 'You were signed out. Tap to sign in again; nothing you’ve done is lost.')
     );
     addEventListener('online', () => soon(0));
     addEventListener('offline', () => setStatus('offline'));
@@ -273,6 +285,8 @@ const LLStore = (() => {
       }
       const cache = read(CACHE);
       if (!cache || !cache.account) return null;
+      active = read(ACTIVE);
+      activeJson = JSON.stringify(active);
       account = cache.account;
       pm = cache.pm || 0;
       local = { ...blank(), ...cache.local };
@@ -290,7 +304,7 @@ const LLStore = (() => {
         .catch(() =>
           setStatus(
             navigator.onLine === false ? 'offline' : 'reconnect',
-            'Tap to reconnect to Google and sync.'
+            'You were signed out. Tap to sign in again; nothing you’ve done is lost.'
           )
         );
       return S;
@@ -299,7 +313,8 @@ const LLStore = (() => {
     save(next) {
       S = next;
       if (mode === 'local') return write(LEGACY, next);
-      absorb(next, Date.now());
+      if (JSON.stringify(next.active || null) !== activeJson) keepActive(next.active); // this device only, never synced
+      if (!absorb(next, Date.now())) return; // nothing that syncs changed (e.g. only the workout in progress)
       persist();
       if (status === 'synced' || status === 'error') setStatus('syncing');
       soon();
@@ -314,6 +329,7 @@ const LLStore = (() => {
       if (legacy && legacy.plan) {
         local = LLSync.fromLegacy(legacy);
         pm = legacy.pm || 0;
+        keepActive(legacy.active);
         C.forEach(c => dirty.add(c));
         legacyPending = true;
       }
@@ -327,7 +343,7 @@ const LLStore = (() => {
         persist();
         await sync();
       }
-      return S; // even if this first sync failed: the status pill shows why, and it retries
+      return S; // even if this first sync failed: the status shows why, and it retries
     },
     /* From the Reconnect prompt (a tap). */
     async reconnect() {
@@ -336,7 +352,7 @@ const LLStore = (() => {
         await connected();
         await sync();
       } catch (e) {
-        setStatus('reconnect', 'Couldn’t reconnect. Tap to try again; your changes are kept on this phone.');
+        setStatus('reconnect', 'Couldn’t sign in. Tap to try again; nothing you’ve done is lost.');
       }
     },
     syncNow: () => sync(),
@@ -345,6 +361,7 @@ const LLStore = (() => {
       clearTimeout(timer);
       await LLAuth.revoke();
       drop(CACHE);
+      keepActive(null);
       account = null;
       S = null;
       local = blank();

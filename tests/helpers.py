@@ -90,7 +90,7 @@ def history(seed=7):
     return logs
 
 
-def open_adv(page):
-    """Open Edit plan's Advanced settings section (theme, saved workouts, backup) if it isn't open already."""
-    if page.locator('details.adv[open]').count() == 0:
-        page.click('details.adv > summary'); page.wait_for_timeout(150)
+def open_settings(page):
+    """Open Settings (profile, theme, saved workouts, backup, What's new) with the profile button, top right."""
+    if page.locator('.prof').count() == 0:
+        page.click('#me'); page.wait_for_selector('.prof')

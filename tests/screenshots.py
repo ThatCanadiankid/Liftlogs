@@ -4,7 +4,7 @@ Look at them after any visual change. Also writes contact sheets (tests/shots/sh
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from playwright.sync_api import sync_playwright
-from helpers import APP, PHONE, SHOTS, begin, ex, history, open_adv, plan_with, seed, serve, today_dow
+from helpers import APP, PHONE, SHOTS, begin, ex, history, open_settings, plan_with, seed, serve, today_dow
 
 PLAN = plan_with([dict(ex(1, 'Bench Press', 'Chest', 4), aux=['Front Delt', 'Triceps']), ex(2, 'Overhead Press', 'Front Delt', 3),
                   dict(ex(3, 'Pull-Up', 'Lats', 4), aux=['Biceps', 'Rear Delt']),
@@ -31,8 +31,8 @@ def shoot(url, scheme):
         pg.click('[data-a=fin]'); sh('05-finish-dialog')
         pg.click('.dlg .btn:has-text("Save")'); pg.wait_for_timeout(2600); sh('06-saved')
         pg.click('nav [data-v=edit]'); sh('07-edit-plan')
-        open_adv(pg); pg.evaluate('scrollTo(0,99999)'); pg.click('details.bk summary'); pg.evaluate('scrollTo(0,99999)'); sh('08-edit-backup')
-        top(); pg.click('[data-a=open][data-day="%d"]' % today_dow()); pg.click('.ex[data-id=e3]'); sh('09-day-editor')
+        open_settings(pg); pg.evaluate('scrollTo(0,99999)'); pg.click('details.bk summary'); pg.evaluate('scrollTo(0,99999)'); sh('08-edit-backup')
+        pg.click('#app .back'); top(); pg.click('[data-a=open][data-day="%d"]' % today_dow()); pg.click('.ex[data-id=e3]'); sh('09-day-editor')
         pg.click('.ex.sel .mainm'); pg.wait_for_timeout(450); sh('09b-main-muscle-sheet'); pg.mouse.click(195, 20)
         pg.click('[data-a=back]'); seed(pg, PLAN, logs=history()); pg.click('nav [data-v=stats]'); pg.wait_for_timeout(600); sh('10-stats')
         pg.evaluate('scrollTo(0,520)'); sh('11-stats-month')
@@ -41,8 +41,8 @@ def shoot(url, scheme):
         pg.mouse.move(bx['x'] + 39, bx['y'] + 30); pg.mouse.down(); pg.wait_for_timeout(600); pg.mouse.up(); sh('13-goal-dialog')
         seed(pg, {str(i): [] for i in range(7)}); pg.click('nav [data-v=home]'); sh('14-rest-day')
         pg.evaluate("localStorage.removeItem('liftlog.seen')"); pg.reload(); pg.wait_for_selector('.sheet.wn'); sh('15-whats-new')
-        pg.click('.sheet.wn .ok'); seed(pg, PLAN, logs=history()); pg.click('nav [data-v=edit]'); open_adv(pg)
-        pg.evaluate('scrollTo(0,99999)'); sh('16-advanced')
+        pg.click('.sheet.wn .ok'); seed(pg, PLAN, logs=history()); open_settings(pg); top(); sh('16-settings')
+        pg.evaluate('scrollTo(0,99999)'); sh('16b-settings-bottom')
         pg.click('[data-a=logs]'); sh('17-saved-workouts')
         pg.click('.lgr >> nth=0'); pg.click('.ex >> nth=0'); sh('18-edit-saved-workout')
         b.close()
@@ -53,7 +53,8 @@ def shoot(url, scheme):
         pg.goto(url + 'index.html'); pg.evaluate("s=>localStorage.setItem('liftlog.v1',JSON.stringify(s))", {'pm': 1, 'logs': history(), 'active': None, 'plan': PLAN})
         pg.evaluate("localStorage.setItem('liftlog.seen',String(UPDATES[0].id))"); pg.reload(); pg.wait_for_selector('.gate'); sh('19-sign-in')
         pg.click('.gbtn'); pg.wait_for_function("LLStore.status==='synced'"); sh('20-synced')
-        pg.click('nav [data-v=edit]'); open_adv(pg); pg.evaluate('scrollTo(0,99999)'); sh('21-account')
+        open_settings(pg); sh('21-settings-signed-in'); pg.evaluate('scrollTo(0,99999)'); sh('21b-settings-bottom')
+        pg.click('#app .back')
         pg.click('nav [data-v=home]'); ctx.set_offline(True); pg.evaluate("S.goals.Abs=3; save()"); pg.wait_for_timeout(400); sh('22-offline')
         ctx.set_offline(False); pg.evaluate("__gis.mode='fail-silent'; LLAuth.invalidate(); LLStore.syncNow()")
         pg.wait_for_function("LLStore.status==='reconnect'"); sh('23-reconnect')

@@ -5,7 +5,8 @@
  *   plan.json    items: { "0".."6": [exercises] }      (Monday = 0)
  *   logs.json    items: { "YYYY-MM-DD": savedWorkout }
  *   goals.json   items: { muscle: weeklySetGoal }
- *   active.json  items: { active: workoutInProgress }   (empty when there is none)
+ *   profile.json items: { name, color, theme }           (display name, avatar colour 0-3, theme)
+ * The workout in progress (S.active) is not synced: it stays on the phone (store.js) and is expendable.
  * Every file is { app: 'liftlog', schemaVersion, items, stamps }. stamps holds, per key, the time (ms) that key was
  * last changed on whichever device changed it; the merge uses it to break ties.
  *
@@ -16,7 +17,8 @@
  */
 const LLSync = (() => {
   const SCHEMA = 1; // bump when a file's shape changes, and add a step to MIGRATIONS
-  const COLLECTIONS = ['plan', 'logs', 'goals', 'active'];
+  const COLLECTIONS = ['plan', 'logs', 'goals', 'profile'];
+  const THEMES = ['system', 'light', 'dark'];
 
   // JSON with sorted object keys, so two devices that build the same data compare equal.
   const stable = v =>
@@ -33,7 +35,7 @@ const LLSync = (() => {
   const clone = v => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)));
   const empty = () => ({ items: {}, stamps: {} });
 
-  /* S -> { plan, logs, goals, active }, each a plain items object. */
+  /* S -> { plan, logs, goals, profile }, each a plain items object (S.active isn't synced). */
   function split(S) {
     const plan = {};
     for (let i = 0; i < 7; i++) plan[i] = clone((S.plan && S.plan[i]) || []);
@@ -41,10 +43,10 @@ const LLSync = (() => {
       plan,
       logs: clone(S.logs || {}),
       goals: clone(S.goals || {}),
-      active: S.active ? { active: clone(S.active) } : {}
+      profile: clone(S.profile || {})
     };
   }
-  /* The reverse: collection items -> S. pm is the plan's last-edit time. */
+  /* The reverse: collection items -> S (without active, which the caller adds). pm is the plan's last-edit time. */
   function join(c, pm) {
     const plan = {};
     for (let i = 0; i < 7; i++) plan[i] = clone((c.plan && c.plan[i]) || []);
@@ -53,7 +55,7 @@ const LLSync = (() => {
       plan,
       logs: clone(c.logs || {}),
       goals: clone(c.goals || {}),
-      active: clone((c.active && c.active.active) || null)
+      profile: clone(c.profile || {})
     };
   }
 
@@ -137,8 +139,10 @@ const LLSync = (() => {
           out[k] = { ...x, exercises: Array.isArray(x.exercises) ? x.exercises : [] };
       } else if (name === 'goals') {
         if (Number(x) > 0) out[k] = Number(x);
-      } else if (name === 'active') {
-        if (k === 'active' && x && typeof x === 'object' && Array.isArray(x.items)) out[k] = x;
+      } else if (name === 'profile') {
+        if (k === 'name' && typeof x === 'string') out[k] = x.slice(0, 40);
+        if (k === 'color' && [0, 1, 2, 3].includes(x)) out[k] = x;
+        if (k === 'theme' && THEMES.includes(x)) out[k] = x;
       }
     }
     return out;
@@ -154,7 +158,7 @@ const LLSync = (() => {
     out.plan = { items: c.plan, stamps: st(c.plan, () => S.pm) };
     out.logs = { items: c.logs, stamps: st(c.logs, l => l.finishedAt || l.startedAt) };
     out.goals = { items: c.goals, stamps: st(c.goals, () => 1) };
-    out.active = { items: c.active, stamps: st(c.active, a => a.t) };
+    out.profile = { items: c.profile, stamps: st(c.profile, () => 1) };
     return out;
   }
 

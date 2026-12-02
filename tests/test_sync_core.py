@@ -77,19 +77,21 @@ def run(url):
         # S <-> collections round trip
         S = {'pm': 7, 'plan': {'0': [{'id': 'e1', 'name': 'Bench', 'muscle': 'Chest', 'sets': 4}], '1': []},
              'logs': {'2026-12-01': {'date': '2026-12-01', 'exercises': []}}, 'goals': {'Chest': 12},
-             'active': {'date': '2026-12-02', 't': 5, 'items': []}}
+             'active': {'date': '2026-12-02', 't': 5, 'items': []}, 'profile': {'name': 'Bo', 'color': 2, 'theme': 'dark'}}
         c = ev('S=>LLSync.split(S)', S)
         chk('split gives all seven plan days and one key per collection item', sorted(c['plan']) == [str(i) for i in range(7)]
-            and c['active'] == {'active': S['active']} and c['goals'] == {'Chest': 12})
+            and c['profile'] == S['profile'] and c['goals'] == {'Chest': 12} and 'active' not in c)
         back = ev('([c,pm])=>LLSync.join(c,pm)', [c, 7])
         chk('join gives the same S back', back['plan']['0'] == S['plan']['0'] and back['logs'] == S['logs']
-            and back['goals'] == S['goals'] and back['active'] == S['active'] and back['pm'] == 7)
-        chk('no workout in progress is an empty active collection', ev("()=>LLSync.split({plan:{},logs:{},goals:{},active:null}).active") == {})
+            and back['goals'] == S['goals'] and back['profile'] == S['profile'] and back['pm'] == 7 and 'active' not in back)
+        chk('the workout in progress is not a synced collection', ev("LLSync.COLLECTIONS") == ['plan', 'logs', 'goals', 'profile'])
+        f = ev("()=>LLSync.migrate('profile',{schemaVersion:1,items:{name:'x'.repeat(60),color:2,theme:'neon',extra:1}})")
+        chk('profile repair: name trimmed to 40, colour kept, unknown theme and keys dropped', f['items'] == {'name': 'x' * 40, 'color': 2})
 
         # data saved before Drive sync
         lg = ev('S=>LLSync.fromLegacy(S)', dict(S, logs={'2026-12-01': {'date': '2026-12-01', 'finishedAt': 1234, 'exercises': []}}))
         chk('legacy data becomes collections, stamped with what it has', lg['plan']['stamps']['0'] == 7
-            and lg['logs']['stamps'] == {'2026-12-01': 1234} and lg['active']['stamps'] == {'active': 5}
+            and lg['logs']['stamps'] == {'2026-12-01': 1234} and 'active' not in lg and lg['profile']['items'] == S['profile']
             and lg['goals']['stamps'] == {'Chest': 1})
         b.close()
     if errs: print('  page errors:', errs)

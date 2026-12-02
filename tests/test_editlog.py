@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Advanced settings on Edit plan (theme, saved workouts, backup), and editing a saved workout: an old-format log
+"""Settings (profile, theme, saved workouts, backup, What's new), and editing a saved workout: an old-format log
 (no auxiliary muscles, no ids) gets auxiliary muscles, new set counts, done toggles, a new main muscle, an added
 and a deleted exercise, with setsByMuscle recomputed each time and the plan left alone."""
 import datetime, json, os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from playwright.sync_api import sync_playwright
-from helpers import APP, PHONE, ex, log, open_adv, plan_with, seed, serve
+from helpers import APP, PHONE, ex, log, open_settings, plan_with, seed, serve
 
 
 def run(url):
@@ -26,11 +26,16 @@ def run(url):
         plan0 = json.dumps(S()['plan'])
 
         pg.click('nav [data-v=edit]'); pg.wait_for_timeout(200)
-        chk('Advanced settings starts closed, hiding theme and backup', pg.locator('details.adv[open]').count() == 0
-            and not pg.is_visible('.thm') and not pg.is_visible('details.bk'))
-        open_adv(pg)
-        chk('opened, it holds the theme picker, saved-workout editing and backup, in that order',
-            pg.evaluate("[...document.querySelector('.advb').children].map(c=>c.className.split(' ')[0]).join()") == 'thm,lgb,bk')
+        chk('Edit plan no longer has theme or backup', pg.locator('.thm, details.bk, details.adv').count() == 0)
+        chk('a profile button sits at the top right of every screen', pg.is_visible('#me'))
+        open_settings(pg)
+        order = pg.evaluate("[...document.querySelectorAll('#app .prof, #app .thm, #app [data-a=logs], #app details.bk, #app [data-a=wn]')].map(x=>x.className.split(' ')[0]||x.dataset.a).join()")
+        chk('Settings: profile, theme, saved workouts, backup, What\'s new, in that order (%s)' % order, order == 'prof,thm,lgb,bk,lgb')
+        chk('local only: the profile says it\'s on this phone, and there\'s no Sign out', 'Saved on this phone' in pg.inner_text('.prof')
+            and pg.locator('[data-a=signout]').count() == 0 and not pg.is_visible('#me'))
+        pg.fill('[data-f=pname]', 'Bo'); pg.click('[data-a=pcolor][data-c="2"]'); pg.wait_for_timeout(150)
+        chk('the display name and colour are saved in the profile and shown on the avatar', S()['profile'] == {'name': 'Bo', 'color': 2}
+            and pg.inner_text('.prof .av') == 'B' and 'c2' in pg.get_attribute('.prof .av', 'style'))
         pg.click('[data-a=logs]'); pg.wait_for_timeout(200)
         chk('the list shows every saved workout, newest first', pg.locator('.lgr').count() == 2
             and pg.get_attribute('.lgr >> nth=0', 'data-k') == k and 'Bench Press' in pg.inner_text('.lgr >> nth=0')
@@ -67,14 +72,15 @@ def run(url):
             and [x['name'] for x in S()['logs'][k]['exercises']] == ['Bench Press', 'Dips'])
         chk('the list shows the new total (5 + 3 = 8 sets)', '8 sets' in pg.inner_text('.lgr >> nth=0'))
         pg.click('[data-a=back]'); pg.wait_for_timeout(200)
-        chk('back again returns to Edit plan with Advanced settings still open', pg.inner_text('h1') == 'Edit plan'
-            and pg.locator('details.adv[open]').count() == 1)
+        chk('back again returns to Settings', pg.inner_text('h1') == 'Settings')
+        pg.click('#app .back'); pg.wait_for_timeout(200)
+        chk('Settings\' back link returns to where you came from', pg.inner_text('h1') == 'Edit plan' and pg.inner_text('#me .av') == 'B')
         chk('the weekly plan was never touched', json.dumps(S()['plan']) == plan0)
 
         pg.click('nav [data-v=stats]'); pg.wait_for_timeout(300)
         if yd >= today - datetime.timedelta(days=today.weekday()):
             chk('Stats picks up the edited workout (Triceps 2.5/10)', pg.evaluate("document.querySelector('.ring[data-m=\"Triceps\"] .rv').textContent") == '2.5/10')
-        pg.click('nav [data-v=edit]'); pg.click('[data-a=logs]'); pg.click('nav [data-v=home]'); pg.wait_for_timeout(200)
+        open_settings(pg); pg.click('[data-a=logs]'); pg.click('nav [data-v=home]'); pg.wait_for_timeout(200)
         chk('leaving through the dock resets the editor', pg.locator('.lgr').count() == 0 and pg.locator('h1').count() == 1)
         b.close()
     if errs: print('  page errors:', errs)

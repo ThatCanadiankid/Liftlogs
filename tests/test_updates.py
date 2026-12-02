@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """The "What's new" sheet: shown once per update summary (app/updates.js) to people who already used the app,
-never on a fresh install, dismissed with Got it or a tap outside, and reopened from Edit plan."""
+never on a fresh install, dismissed with Got it or a tap outside, and reopened from Settings."""
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from playwright.sync_api import sync_playwright
@@ -34,8 +34,8 @@ def run(url):
         pg.mouse.click(195, 30); pg.wait_for_timeout(200)
         chk('a newer summary shows, and tapping outside dismisses and remembers it', pg.locator('.sheet.wn').count() == 0 and seen() == str(top['id']))
 
-        pg.click('nav [data-v=edit]'); pg.click('.wnl'); pg.wait_for_timeout(300)
-        chk('Edit plan has a link that reopens it', pg.locator('.sheet.wn').count() == 1)
+        pg.click('#me'); pg.wait_for_selector('.prof'); pg.click('[data-a=wn]'); pg.wait_for_timeout(300)
+        chk('Settings has a row that reopens it', pg.locator('.sheet.wn').count() == 1)
         b.close()
     if errs: print('  page errors:', errs)
     return all(res) and not errs
