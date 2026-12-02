@@ -46,6 +46,18 @@ def shoot(url, scheme):
         pg.click('[data-a=logs]'); sh('17-saved-workouts')
         pg.click('.lgr >> nth=0'); pg.click('.ex >> nth=0'); sh('18-edit-saved-workout')
         b.close()
+        # Google Drive sync screens, against the fake Google used by tests/test_drive.py
+        from fake_google import FakeGoogle
+        g = FakeGoogle(); b = p.chromium.launch()
+        ctx = g.attach(b.new_context(**PHONE, color_scheme=scheme, is_mobile=True, has_touch=True)); pg = ctx.new_page()
+        pg.goto(url + 'index.html'); pg.evaluate("s=>localStorage.setItem('liftlog.v1',JSON.stringify(s))", {'pm': 1, 'logs': history(), 'active': None, 'plan': PLAN})
+        pg.evaluate("localStorage.setItem('liftlog.seen',String(UPDATES[0].id))"); pg.reload(); pg.wait_for_selector('.gate'); sh('19-sign-in')
+        pg.click('.gbtn'); pg.wait_for_function("LLStore.status==='synced'"); sh('20-synced')
+        pg.click('nav [data-v=edit]'); open_adv(pg); pg.evaluate('scrollTo(0,99999)'); sh('21-account')
+        pg.click('nav [data-v=home]'); ctx.set_offline(True); pg.evaluate("S.goals.Abs=3; save()"); pg.wait_for_timeout(400); sh('22-offline')
+        ctx.set_offline(False); pg.evaluate("__gis.mode='fail-silent'; LLAuth.invalidate(); LLStore.syncNow()")
+        pg.wait_for_function("LLStore.status==='reconnect'"); sh('23-reconnect')
+        b.close()
     return names
 
 

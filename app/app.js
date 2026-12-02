@@ -2,7 +2,7 @@
  * Lift Log app script. Plain browser JS, no modules, no build step. Loaded after vendor/body-muscles.umd.min.js
  * (global `BodyMuscles`). Sections, top to bottom:
  *   1. Constants and muscle groups (DAYS, M, GN/GRP, helpers)
- *   2. State and persistence (S, save, savePlan, toast, theme)
+ *   2. State and persistence (S via LLStore in store.js, save, savePlan, toast, theme, sync status)
  *   3. Body map (RG mapping, SPLITS, regionState, bodyState, heat, mount, splitRegions, paintSplits)
  *   4. Today screen (rest day, rows, Push/Pull/Legs/Core legend, home, paint)
  *   5. Workout actions (begin, tog, finish, delSave, pause, ask dialog, discard)
@@ -76,9 +76,10 @@ function muscleSets(items) {
 const num = n => Math.round(n * 10) / 10; // 1.5 stays 1.5, 3 stays 3
 const gs = m => `style="--g:var(--c${gi(m)});--on:var(--on${gi(m)})"`;
 
-/* ---------- 2. State and persistence (localStorage key liftlog.v1) ---------- */
-const LS = 'liftlog.v1',
-  app = document.getElementById('app');
+/* ---------- 2. State and persistence ---------- */
+/* S lives in LLStore (store.js): Google Drive when sign-in is set up, otherwise localStorage 'liftlog.v1'. This file
+   never touches Drive or the cache directly: it reads S, changes it, and calls save(). */
+const app = document.getElementById('app');
 const rid = () => Math.random().toString(36).slice(2, 9);
 const e = s =>
   String(s).replace(
@@ -106,14 +107,13 @@ let S,
   cur = null,
   dr = null,
   tt;
-try {
-  S = JSON.parse(localStorage.getItem(LS));
-} catch (x) {}
-const firstRun = !S; // nothing saved yet: a fresh install, which doesn't need a "What's new" sheet
-S = S || {
+const firstRun = LLStore.firstRun; // nothing saved on this device yet: no "What's new" sheet needed
+// The starter plan for someone with no data anywhere (Mon/Wed/Fri).
+const sample = () => ({
   pm: 0,
   logs: {},
   active: null,
+  goals: {},
   plan: {
     0: sd([
       ['Bench Press', 'Chest', 4],
@@ -134,13 +134,26 @@ S = S || {
       ['Calf Raise', 'Calves', 4]
     ])
   }
-};
+});
+// S to show now; null means sign-in comes first (Drive mode with nothing cached on this device).
+S = LLStore.start(
+  {
+    onChange: s => {
+      S = s; // another device's changes were merged in
+      fixState();
+      refresh();
+    },
+    onStatus: paintSync,
+    onAccount: () => refresh()
+  },
+  sample
+);
 /* Fill in anything an older save or backup lacks: all seven plan days, and the goals map (added with Stats). */
 const fixState = () => {
   for (let i = 0; i < 7; i++) S.plan[i] = S.plan[i] || [];
   if (!S.goals || typeof S.goals !== 'object') S.goals = {};
 };
-fixState();
+if (S) fixState();
 const GOAL = 10; // default weekly set goal per muscle
 const goal = m => (S.goals[m] > 0 ? S.goals[m] : GOAL);
 // A goal typed or stepped in the dialog: whole sets, 1 to 50; anything unreadable falls back to `def`.
@@ -149,10 +162,56 @@ const goalIn = (v, def) => {
   return Number.isFinite(n) ? Math.max(1, Math.min(50, n)) : def;
 };
 function save() {
-  try {
-    localStorage.setItem(LS, JSON.stringify(S));
-  } catch (x) {}
+  LLStore.save(S);
 }
+/* Re-render after merged changes arrived, but not while someone is typing, dragging or in a dialog. */
+let stale = false;
+function refresh() {
+  if (!S || document.body.classList.contains('gated')) return;
+  const f = document.activeElement;
+  if (
+    dr ||
+    document.querySelector('.ov') ||
+    (f && f.closest && f.closest('#app') && /INPUT|SELECT|TEXTAREA/.test(f.tagName))
+  )
+    stale = true;
+  else render();
+}
+addEventListener('focusout', () =>
+  setTimeout(() => stale && !document.querySelector('.ov') && ((stale = false), render()), 0)
+);
+/* The sync status pill (Drive mode only): Synced, Syncing, Offline, Reconnect (tap to sign in again) or Sync error. */
+const SYNC = {
+  synced: 'Synced',
+  syncing: 'Syncing',
+  offline: 'Offline',
+  reconnect: 'Reconnect',
+  error: 'Sync error'
+};
+function paintSync(st, msg) {
+  if (LLStore.mode !== 'drive') return;
+  let p = document.getElementById('sync');
+  if (!p) {
+    p = document.createElement('button');
+    p.id = 'sync';
+    p.dataset.a = 'sync';
+    document.body.appendChild(p);
+    document.body.classList.add('drive');
+  }
+  p.className = 'sync ' + st;
+  p.innerHTML = '<i aria-hidden="true"></i>' + SYNC[st];
+  p.setAttribute('aria-label', 'Sync: ' + (msg || SYNC[st]));
+  const m = document.getElementById('syncmsg');
+  if (m) m.textContent = syncLine();
+}
+const syncLine = () =>
+  LLStore.message ||
+  {
+    synced: 'Everything is saved in your Google Drive.',
+    syncing: 'Saving to your Google Drive…',
+    offline: 'Offline. Changes are kept on this phone and sync when you’re back online.'
+  }[LLStore.status] ||
+  '';
 function savePlan() {
   S.pm = Date.now();
   save();
@@ -654,6 +713,11 @@ const mix = l => {
   l.forEach(x => (c[gi(x.muscle)] += +x.sets || 0));
   return `<span class="mix">${c.map((v, g) => (v ? `<i style="flex:${v};background:var(--c${g})"></i>` : '')).join('')}</span>`;
 };
+/* Advanced settings, Drive mode: who's signed in, the sync state, and Sign out. */
+const acctRow = () =>
+  LLStore.mode === 'drive' && LLStore.account
+    ? `<div class="acct"><span><b>Google Drive sync</b><small>${e(LLStore.account.email || LLStore.account.name)}</small><small id="syncmsg">${e(syncLine())}</small></span><button class="btn alt" data-a="signout">Sign out</button></div>`
+    : '';
 function planView() {
   const t = dow(new Date());
   return (
@@ -666,6 +730,7 @@ function planView() {
         : `<div class="day rest" data-day="${i}"><div class="mid"><div class="dn">${d}${b}</div><small>Rest day</small></div><button class="btn ico" data-a="add" data-day="${i}">${I.plus}Add workout</button></div>`;
     }).join('') +
     `<details class="adv"${advOpen ? ' open' : ''}><summary><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/></svg><span>Advanced settings</span><svg class="cv" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary><div class="advb">` +
+    acctRow() +
     themeRow() +
     `<button class="lgb" data-a="logs"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M14 20h6"/></svg><span><b>Edit a saved workout</b><small>Change what was logged on a past day</small></span><svg class="cv" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>` +
     BK +
@@ -1010,6 +1075,24 @@ document.addEventListener('click', ev => {
     saveCur();
     render();
   } else if (a === 'wn') whatsNew();
+  else if (a === 'signin') signIn(t);
+  else if (a === 'sync') {
+    if (LLStore.status === 'reconnect') LLStore.reconnect();
+    else {
+      toast(syncLine() || SYNC[LLStore.status]);
+      if (LLStore.status !== 'syncing') LLStore.syncNow();
+    }
+  } else if (a === 'signout')
+    ask(
+      'Sign out?',
+      LLStore.pending
+        ? 'Some changes haven’t reached your Google Drive yet. Signing out now loses them.'
+        : 'Your workouts stay in your Google Drive. This phone forgets them until you sign in again.',
+      [
+        { t: 'Cancel' },
+        { t: 'Sign out', k: 'dng', c: LLStore.pending ? 'Tap again to lose those changes' : '', f: signOut }
+      ]
+    );
   else if (a === 'pickm') pickMain();
   else if (a === 'aux') {
     const x = curList().find(x => x.id === cur);
@@ -1269,15 +1352,69 @@ function whatsNew() {
   });
   document.body.appendChild(o);
 }
-if (S.active && S.active.date !== key(new Date())) finish(true);
-render();
-try {
-  const u = typeof UPDATES !== 'undefined' && UPDATES[0];
-  if (u && localStorage.getItem(SEEN) !== String(u.id)) {
-    if (firstRun) localStorage.setItem(SEEN, String(u.id));
-    else whatsNew();
+/* Sign-in screen (Drive mode, nobody signed in on this device). */
+const GLOGO =
+  '<svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.6 5.4 2.6 13.3l7.9 6.1C12.4 13.7 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.1 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.4c-.5 2.9-2.2 5.3-4.6 6.9l7.4 5.8c4.3-4 6.9-9.9 6.9-17.2z"/><path fill="#FBBC05" d="M10.5 28.6c-.5-1.4-.8-3-.8-4.6s.3-3.2.8-4.6l-7.9-6.1C.9 16.6 0 20.2 0 24s.9 7.4 2.6 10.7l7.9-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.4-5.8c-2.1 1.4-4.8 2.3-8.5 2.3-6.3 0-11.6-4.2-13.5-9.9l-7.9 6.1C6.6 42.6 14.6 48 24 48z"/></svg>';
+function gate(err) {
+  document.body.classList.add('gated');
+  const legacy = LLStore.hasLegacy();
+  app.innerHTML = `<div class="gate"><svg class="gbar" viewBox="0 0 200 120" aria-hidden="true"><rect x="10" y="56" width="180" height="8" rx="4" fill="var(--mut)"/>${[
+    0, 1, 2, 3
+  ]
+    .map(
+      g =>
+        `<rect x="${72 - g * 16}" y="${16 + g * 9}" width="12" height="${88 - g * 18}" rx="5" fill="var(--c${g})"/><rect x="${116 + g * 16}" y="${16 + g * 9}" width="12" height="${88 - g * 18}" rx="5" fill="var(--c${g})"/>`
+    )
+    .join(
+      ''
+    )}</svg><h1>Lift Log</h1><p class="sub">Sign in with Google to keep your workouts in your own Google Drive, in a private app folder that only Lift Log can open. Nobody else can see them, including whoever runs this app.</p>${
+    legacy
+      ? '<div class="ban"><span>Workouts saved on this phone will be moved into your Google Drive when you sign in.</span></div>'
+      : ''
+  }<button class="gbtn" data-a="signin">${GLOGO}<span>Continue with Google</span></button>${err ? `<p class="gerr" role="alert">${e(err)}</p>` : ''}</div>`;
+}
+async function signIn(b) {
+  b.disabled = true;
+  b.querySelector('span').textContent = 'Signing in…';
+  try {
+    S = await LLStore.signIn();
+    fixState();
+    document.body.classList.remove('gated');
+    startup();
+  } catch (x) {
+    gate(
+      navigator.onLine === false
+        ? 'You’re offline. Connect to the internet to sign in.'
+        : 'Sign-in didn’t finish. Try again, and allow the Google popup if your browser asks.'
+    );
   }
-} catch (x) {}
+}
+async function signOut() {
+  await LLStore.signOut();
+  if (chart) {
+    chart.destroy();
+    chart = null;
+  }
+  S = null;
+  view = 'home';
+  editDay = editLog = cur = null;
+  gate();
+  toast('Signed out');
+}
+function startup() {
+  view = 'home';
+  if (S.active && S.active.date !== key(new Date())) finish(true);
+  render();
+  try {
+    const u = typeof UPDATES !== 'undefined' && UPDATES[0];
+    if (u && localStorage.getItem(SEEN) !== String(u.id)) {
+      if (firstRun) localStorage.setItem(SEEN, String(u.id));
+      else whatsNew();
+    }
+  } catch (x) {}
+}
+if (S) startup();
+else gate();
 try {
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
 } catch (x) {}

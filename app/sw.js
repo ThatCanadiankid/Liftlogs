@@ -38,5 +38,8 @@ self.addEventListener('activate', e =>
 );
 self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET') return;
+  // Only the app's own files: Google sign-in and Drive requests (which carry the user's token and data) go straight
+  // to the network, never into the cache.
+  if (new URL(e.request.url).origin !== location.origin) return;
   e.respondWith(caches.match(e.request).then(r => r || fetch(e.request)));
 });

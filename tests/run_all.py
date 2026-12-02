@@ -7,7 +7,7 @@ import os, sys, tempfile
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'tools'))
 from helpers import APP, serve
-import release, test_aux, test_flows, test_muscle_counts, test_splits, test_editlog, test_stats, test_sync_core, test_updates
+import release, test_aux, test_flows, test_muscle_counts, test_splits, test_editlog, test_drive, test_stats, test_sync_core, test_updates
 
 TESTS = [('muscle counts', test_muscle_counts.run), ('region splits', test_splits.run), ('flows', test_flows.run),
          ('stats', test_stats.run), ('auxiliary muscles', test_aux.run),
@@ -16,16 +16,21 @@ TESTS = [('muscle counts', test_muscle_counts.run), ('region splits', test_split
          ('sync core', test_sync_core.run)]
 
 
-def suite(label, root):
+# Google Drive sync runs against app/ only: the single-file build has no separate config.js to point at the fake
+# Google, and always runs local-only anyway (sign-in can't work from a file:// page).
+APP_ONLY = [('google drive sync', test_drive.run)]
+
+
+def suite(label, root, extra=()):
     ok = True
     with serve(root) as url:
-        for name, fn in TESTS:
+        for name, fn in TESTS + list(extra):
             print('[%s] %s' % (label, name)); r = fn(url); ok &= r; print('  ->', 'PASS' if r else 'FAIL')
     return ok
 
 
 if __name__ == '__main__':
-    ok = suite('app/', APP)
+    ok = suite('app/', APP, APP_ONLY)
     d = tempfile.mkdtemp()
     open(os.path.join(d, 'index.html'), 'w', encoding='utf-8').write(release.standalone())
     ok &= suite('standalone', d)

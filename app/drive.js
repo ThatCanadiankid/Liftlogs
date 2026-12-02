@@ -150,14 +150,19 @@ const LLDrive = (() => {
     for (let n = 0; ; n++) {
       const token = await LLAuth.get();
       let res;
+      const abort = new AbortController(),
+        t = setTimeout(() => abort.abort(), LL_CONFIG.requestTimeoutMs);
       try {
         res = await fetch(url, {
           method,
           headers: { Authorization: 'Bearer ' + token, ...(type ? { 'Content-Type': type } : {}) },
-          body
+          body,
+          signal: abort.signal
         });
       } catch (x) {
-        throw new OfflineError(); // no connection (or the request was blocked before reaching Google)
+        throw new OfflineError(); // no connection, a stalled one (timed out), or blocked before reaching Google
+      } finally {
+        clearTimeout(t);
       }
       if (res.ok) {
         const t = await res.text();

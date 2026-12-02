@@ -20,5 +20,7 @@ const LL_CONFIG = {
   backoffBaseMs: 1000, // first retry delay after a 429 or 5xx; doubles each time, with jitter
   backoffMaxMs: 60000, // longest single retry delay
   maxRetries: 6, // give up on a write after this many retries (it's tried again on the next change or reconnect)
-  renewMarginMs: 5 * 60 * 1000 // renew the access token this long before it expires
+  renewMarginMs: 5 * 60 * 1000, // renew the access token this long before it expires
+  requestTimeoutMs: 30000, // a Drive request that takes longer counts as offline (a stalled connection can hang forever)
+  retryMs: 30000 // while offline or after a temporary error, try syncing again this often
 };

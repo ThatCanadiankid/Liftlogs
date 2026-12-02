@@ -55,10 +55,15 @@ const LLStore = (() => {
       localStorage.removeItem(k);
     } catch (x) {}
   };
+  let retry = null;
   function setStatus(s, msg) {
     status = s;
     message = msg || '';
     hooks.onStatus && hooks.onStatus(status, message);
+    // Offline or a temporary failure: try again later even if no 'online' event comes (it isn't always fired).
+    clearTimeout(retry);
+    if (account && (s === 'offline' || (s === 'error' && !/full|newer/.test(message))))
+      retry = setTimeout(sync, LL_CONFIG.retryMs);
   }
   const persist = () =>
     write(CACHE, { v: 1, account, pm, local, base, rev, ids, dirty: [...dirty], legacyPending });
@@ -152,6 +157,9 @@ const LLStore = (() => {
       return running;
     }
     running = (async () => {
+      // Yield first: a pass that finishes without awaiting anything (e.g. offline) would otherwise clear `running`
+      // before it's even assigned, leaving it stuck on a finished promise and every later sync a no-op.
+      await null;
       do {
         again = false;
         if (navigator.onLine === false) {
@@ -199,6 +207,9 @@ const LLStore = (() => {
         }
       } while (again);
       running = null;
+      // A sync asked for while this pass was failing (e.g. the 'online' event arriving as an offline request gave up)
+      // still has to happen.
+      if (again) soon(0);
     })();
     return running;
   }
@@ -273,7 +284,7 @@ const LLStore = (() => {
       LLAuth.setHint(account.email);
       S = toS();
       // the cached copy shows at once; syncing starts once a token is available without a tap
-      setStatus('syncing');
+      Promise.resolve().then(() => setStatus('syncing')); // after the app has finished loading
       LLAuth.renew()
         .then(() => sync())
         .catch(() =>
