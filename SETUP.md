@@ -2,7 +2,7 @@
 
 Lift Log keeps each person's workouts in their own Google Drive, in the hidden **app data folder**: a private folder only Lift Log can open, which doesn't appear in their Drive and which nobody else, including you, can see. There's no server; the app talks to Google straight from the phone.
 
-For that, the app needs an **OAuth client ID** from a Google Cloud project. These are the steps, done once, by hand. Until they're done, `googleClientId` in `app/config.js` stays empty and the app keeps working exactly as before: no sign-in, data only on the phone.
+For that, the app needs an **OAuth client ID** from a Google Cloud project. These are the steps, done once, by hand. **Done on 2026-12-02**: the client ID is in `app/config.js`. (With an empty `googleClientId`, the app works without sign-in and keeps data only on the phone.)
 
 > **Warning: the client ID must never change once anyone has signed in.**
 > The app data folder belongs to the Cloud project behind the client ID. A different client ID, even in a new project with the same name, sees an empty folder, and everyone's synced workouts are orphaned: still in their Drive, but unreachable by the app. Keep the project, and don't delete the OAuth client.

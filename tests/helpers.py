@@ -1,5 +1,5 @@
 """Shared helpers for the Playwright tests. Serve a folder, seed app data, count lit body-map shapes."""
-import contextlib, datetime, functools, http.server, os, socket, threading
+import contextlib, datetime, functools, http.server, os, re, socket, threading
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 APP = os.path.join(ROOT, 'app')
@@ -10,11 +10,24 @@ MUSCLES = ['Chest', 'Front Delt', 'Lateral Delt', 'Rear Delt', 'Biceps', 'Tricep
            'Traps', 'Upper Back', 'Lats', 'Lower Back', 'Glutes', 'Quads', 'Adductors', 'Abductors', 'Hamstrings', 'Calves']
 
 
+def local_only(text):
+    """config.js (or a page with it inlined) with the Google client ID blanked, so the app runs local-only."""
+    return re.sub(r"googleClientId:\s*'[^']*'", "googleClientId: ''", text)
+
+
 @contextlib.contextmanager
 def serve(root=APP):
-    """Serve `root` on a free localhost port; yields the base URL."""
+    """Serve `root` on a free localhost port; yields the base URL. config.js is served with the client ID blanked:
+    tests run the app local-only unless they route config.js themselves (test_drive.py, via fake_google.py)."""
     class Quiet(http.server.SimpleHTTPRequestHandler):
         def log_message(self, *a): pass
+        def do_GET(self):
+            if self.path.split('?')[0].endswith('/config.js') and os.path.exists(os.path.join(root, 'config.js')):
+                body = local_only(open(os.path.join(root, 'config.js'), encoding='utf-8').read()).encode()
+                self.send_response(200); self.send_header('Content-Type', 'application/javascript')
+                self.send_header('Content-Length', str(len(body))); self.end_headers(); self.wfile.write(body)
+            else:
+                super().do_GET()
     with socket.socket() as s:
         s.bind(('127.0.0.1', 0)); port = s.getsockname()[1]
     httpd = http.server.ThreadingHTTPServer(('127.0.0.1', port), functools.partial(Quiet, directory=root))

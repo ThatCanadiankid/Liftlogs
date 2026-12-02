@@ -30,7 +30,7 @@ INIT = ("window.__gis = window.__gis || {mode: sessionStorage.getItem('__gisMode
 
 def config(**over):
     src = open(os.path.join(ROOT, 'app', 'config.js'), encoding='utf-8').read()
-    src = src.replace("googleClientId: ''", "googleClientId: '%s'" % CLIENT_ID)
+    src = re.sub(r"googleClientId:\s*'[^']*'", "googleClientId: '%s'" % CLIENT_ID, src)  # a test ID, never the real one
     vals = dict(saveDebounceMs=150, backoffBaseMs=40, backoffMaxMs=300, maxRetries=4, renewMarginMs=1000,
                 requestTimeoutMs=1500, retryMs=800)
     vals.update(over)

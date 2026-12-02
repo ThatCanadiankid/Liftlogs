@@ -13,7 +13,7 @@
  * because Google sign-in can't work from a file:// page.
  */
 const LL_CONFIG = {
-  googleClientId: '',
+  googleClientId: '1005802512058-qe4l2hm6gkeaqtgcq880jsdck98foq6d.apps.googleusercontent.com', // set 2026-12-02. NEVER CHANGE
 
   // Sync timing (milliseconds). Tests shorten these; there's no reason to change them otherwise.
   saveDebounceMs: 1500, // wait this long after the last change before writing to Drive

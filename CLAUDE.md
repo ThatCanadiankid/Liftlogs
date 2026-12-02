@@ -1,6 +1,6 @@
 # Lift Log: context for Claude Code
 
-Lift Log is a mobile-first workout checklist built as a Progressive Web App. One person uses it: the owner of this repo. It is hosted on GitHub Pages, served straight from the `main` branch, so the app is at https://thatcanadiankid.github.io/Liftlogs/app/, and they run it installed on an Android phone in dark mode. It used to be self-hosted with Caddy; see "Release and deploy". It is plain HTML, CSS and JavaScript with no framework, no bundler and no backend. Users sign in with Google, and each user's data lives in their own Google Drive's appDataFolder (see "Storage and sync"); before the OAuth client ID is configured, and in the standalone build, data lives in the phone's browser storage instead.
+Lift Log is a mobile-first workout checklist built as a Progressive Web App. One person uses it: the owner of this repo. It is hosted on GitHub Pages, served straight from the `main` branch, so the app is at https://thatcanadiankid.github.io/Liftlogs/app/, and they run it installed on an Android phone in dark mode. It used to be self-hosted with Caddy; see "Release and deploy". It is plain HTML, CSS and JavaScript with no framework, no bundler and no backend. Users sign in with Google, and each user's data lives in their own Google Drive's appDataFolder (see "Storage and sync"). The OAuth client ID was set on 2026-12-02 (`app/config.js`); the standalone build still runs local-only, with data in the phone's browser storage.
 
 The app was built in a long chat session before this repo existed. This file captures everything from that session that matters. Read it fully before changing anything.
 
@@ -67,7 +67,7 @@ Test setup, done once: `pip install -r requirements-dev.txt` then `python3 -m pl
 ## Storage and sync
 
 `LLStore` (store.js) has two modes, picked at load:
-- **local**: `LL_CONFIG.googleClientId` is empty, or the page is `file://` (the standalone build). `S` lives in localStorage `liftlog.v1`, no sign-in. This is how the app worked before Drive sync, and all the older tests run in this mode.
+- **local**: `LL_CONFIG.googleClientId` is empty, or the page is `file://` (the standalone build). `S` lives in localStorage `liftlog.v1`, no sign-in. This is how the app worked before Drive sync. The tests run in this mode: `tests/helpers.py`'s `serve()` hands out `config.js` with the client ID blanked (`local_only()`), and `run_all.py` blanks it in the standalone build it tests.
 - **drive**: a client ID is set and the page is http(s). Google Drive's appDataFolder is the source of truth.
 
 Drive mode in detail:
@@ -228,7 +228,7 @@ python3 tests/test_updates.py            # "What's new": shown once per summary,
 python3 tests/screenshots.py             # dark+light phone screenshots of every screen + contact sheets
 ```
 
-- `test_drive.py` routes `config.js` (to a test client ID and short timings), the GIS script and `www.googleapis.com` to `tests/fake_google.py`, so it never touches the network. It runs against `app/` only.
+- Tests never use the real client ID: `serve()` blanks it (local mode), and `test_drive.py` routes `config.js` (to a test client ID and short timings), the GIS script and `www.googleapis.com` to `tests/fake_google.py`, so it never touches the network. It runs against `app/` only.
 - Each test serves the folder itself on a free port and drives headless Chromium at 390x844. Plans are seeded relative to today's weekday, so the tests pass on any day.
 - **How "lit" is measured:** a shape counts as lit when its computed fill differs from the most common fill among non-silhouette paths.
 - `EXPECTED` in `test_muscle_counts.py` is the baseline that was checked by eye. Change it only on purpose, together with a mapping change you have looked at.
