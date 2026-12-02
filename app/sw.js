@@ -7,6 +7,7 @@ const FILES = [
   './styles.css',
   './app.js',
   './updates.js',
+  './sync-core.js',
   './vendor/body-muscles.umd.min.js',
   './fonts/archivo-variable.woff2',
   './manifest.webmanifest',
