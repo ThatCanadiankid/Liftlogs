@@ -36,6 +36,10 @@ def run(url):
         pg.fill('[data-f=pname]', 'Bo'); pg.click('[data-a=pcolor][data-c="2"]'); pg.wait_for_timeout(150)
         chk('the display name and colour are saved in the profile and shown on the avatar', S()['profile'] == {'name': 'Bo', 'color': 2}
             and pg.inner_text('.prof .av') == 'B' and 'c2' in pg.get_attribute('.prof .av', 'style'))
+        chk('the name on the profile card updates as you type', pg.inner_text('.prof b') == 'Bo')
+        off = pg.evaluate("""()=>{const a=document.querySelector('.prof .av'),r=document.createRange();r.selectNodeContents(a);
+            const t=r.getBoundingClientRect(),b=a.getBoundingClientRect();return [t.x+t.width/2-(b.x+b.width/2), t.y+t.height/2-(b.y+b.height/2)]}""")
+        chk('the initial is centred in the big avatar (offset %s px)' % [round(v, 1) for v in off], all(abs(v) <= 1.5 for v in off))
         pg.click('[data-a=logs]'); pg.wait_for_timeout(200)
         chk('the list shows every saved workout, newest first', pg.locator('.lgr').count() == 2
             and pg.get_attribute('.lgr >> nth=0', 'data-k') == k and 'Bench Press' in pg.inner_text('.lgr >> nth=0')

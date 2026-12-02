@@ -1,6 +1,6 @@
 // Cache-first service worker. Bump VERSION on every release (tools/release.py does it) so installed
 // phones download the new files; the old cache is deleted when the new worker activates.
-const VERSION = 'liftlog-v25';
+const VERSION = 'liftlog-v26';
 const FILES = [
   './',
   './index.html',
