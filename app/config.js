@@ -1,0 +1,24 @@
+/*
+ * Lift Log configuration.
+ *
+ *  ##########################################################################################################
+ *  ##  googleClientId: THE OAUTH CLIENT ID MUST NEVER CHANGE ONCE USERS HAVE SIGNED IN.                     ##
+ *  ##  Each user's data lives in the hidden appDataFolder of their own Google Drive, and that folder belongs ##
+ *  ##  to this client ID's Google Cloud project. A different client ID sees an empty folder: every user's    ##
+ *  ##  workouts would be orphaned (still in their Drive, but unreachable by the app). See SETUP.md.          ##
+ *  ##########################################################################################################
+ *
+ * Leave googleClientId empty ('') to run without Google sign-in: data then stays only on the device, in browser
+ * storage, which is how Lift Log worked before Drive sync. The single-file standalone build always runs that way,
+ * because Google sign-in can't work from a file:// page.
+ */
+const LL_CONFIG = {
+  googleClientId: '',
+
+  // Sync timing (milliseconds). Tests shorten these; there's no reason to change them otherwise.
+  saveDebounceMs: 1500, // wait this long after the last change before writing to Drive
+  backoffBaseMs: 1000, // first retry delay after a 429 or 5xx; doubles each time, with jitter
+  backoffMaxMs: 60000, // longest single retry delay
+  maxRetries: 6, // give up on a write after this many retries (it's tried again on the next change or reconnect)
+  renewMarginMs: 5 * 60 * 1000 // renew the access token this long before it expires
+};
