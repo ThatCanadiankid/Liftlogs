@@ -32,14 +32,13 @@ def standalone():
     h = read('index.html')
     font = base64.b64encode(read('fonts/archivo-variable.woff2', 'rb')).decode()
     css = read('styles.css').replace('url(fonts/archivo-variable.woff2)', 'url(data:font/woff2;base64,%s)' % font)
-    lib, js, up = read('vendor/body-muscles.umd.min.js'), read('app.js'), read('updates.js')
-    for name, text in (('vendor lib', lib), ('app.js', js), ('updates.js', up)):
-        if '</script' in text.lower(): sys.exit(name + ' contains </script and cannot be inlined')
     h = re.sub(r'\s*<link rel="preload"[^>]*>', '', h)
     h = one(h, '<link rel="stylesheet" href="styles.css" />', '<style>\n' + css + '</style>')
-    h = one(h, '<script src="vendor/body-muscles.umd.min.js"></script>', '<script>' + lib.strip() + '</script>')
-    h = one(h, '<script src="updates.js"></script>', '<script>\n' + up + '</script>')
-    h = one(h, '<script src="app.js"></script>', '<script>\n' + js + '</script>')
+    # Inline every local script, in order (vendor library, sync core, config, Drive layer, updates, app).
+    for src in re.findall(r'<script src="([^":]+)"></script>', h):
+        text = read(src)
+        if '</script' in text.lower(): sys.exit(src + ' contains </script and cannot be inlined')
+        h = one(h, '<script src="%s"></script>' % src, '<script>\n' + text.strip() + '\n</script>')
     return h
 
 

@@ -2,7 +2,7 @@
  * Lift Log app script. Plain browser JS, no modules, no build step. Loaded after vendor/body-muscles.umd.min.js
  * (global `BodyMuscles`). Sections, top to bottom:
  *   1. Constants and muscle groups (DAYS, M, GN/GRP, helpers)
- *   2. State and persistence (S, save, savePlan, toast, theme)
+ *   2. State and persistence (S via LLStore in store.js, save, savePlan, toast, theme, sync status)
  *   3. Body map (RG mapping, SPLITS, regionState, bodyState, heat, mount, splitRegions, paintSplits)
  *   4. Today screen (rest day, rows, Push/Pull/Legs/Core legend, home, paint)
  *   5. Workout actions (begin, tog, finish, delSave, pause, ask dialog, discard)
@@ -76,9 +76,10 @@ function muscleSets(items) {
 const num = n => Math.round(n * 10) / 10; // 1.5 stays 1.5, 3 stays 3
 const gs = m => `style="--g:var(--c${gi(m)});--on:var(--on${gi(m)})"`;
 
-/* ---------- 2. State and persistence (localStorage key liftlog.v1) ---------- */
-const LS = 'liftlog.v1',
-  app = document.getElementById('app');
+/* ---------- 2. State and persistence ---------- */
+/* S lives in LLStore (store.js): Google Drive when sign-in is set up, otherwise localStorage 'liftlog.v1'. This file
+   never touches Drive or the cache directly: it reads S, changes it, and calls save(). */
+const app = document.getElementById('app');
 const rid = () => Math.random().toString(36).slice(2, 9);
 const e = s =>
   String(s).replace(
@@ -101,19 +102,18 @@ const sd = l => l.map(([name, muscle, sets]) => ({ id: rid(), name, muscle, sets
 let S,
   view = 'home',
   editDay = null,
-  editLog = null, // Advanced settings: 'pick' lists saved workouts; a date key edits that saved workout
-  advOpen = false, // the Advanced settings section is open
+  editLog = null, // Settings: 'pick' lists saved workouts; a date key edits that saved workout
+  prevView = 'home', // where Settings' back link goes
   cur = null,
   dr = null,
   tt;
-try {
-  S = JSON.parse(localStorage.getItem(LS));
-} catch (x) {}
-const firstRun = !S; // nothing saved yet: a fresh install, which doesn't need a "What's new" sheet
-S = S || {
+const firstRun = LLStore.firstRun; // nothing saved on this device yet: no "What's new" sheet needed
+// The starter plan for someone with no data anywhere (Mon/Wed/Fri).
+const sample = () => ({
   pm: 0,
   logs: {},
   active: null,
+  goals: {},
   plan: {
     0: sd([
       ['Bench Press', 'Chest', 4],
@@ -134,13 +134,28 @@ S = S || {
       ['Calf Raise', 'Calves', 4]
     ])
   }
-};
+});
+// S to show now; null means sign-in comes first (Drive mode with nothing cached on this device).
+S = LLStore.start(
+  {
+    onChange: s => {
+      S = s; // another device's changes were merged in
+      fixState();
+      if (S.profile.theme && S.profile.theme !== theme) setTheme(S.profile.theme);
+      refresh();
+    },
+    onStatus: paintMe,
+    onAccount: () => refresh()
+  },
+  sample
+);
 /* Fill in anything an older save or backup lacks: all seven plan days, and the goals map (added with Stats). */
 const fixState = () => {
   for (let i = 0; i < 7; i++) S.plan[i] = S.plan[i] || [];
   if (!S.goals || typeof S.goals !== 'object') S.goals = {};
+  if (!S.profile || typeof S.profile !== 'object' || Array.isArray(S.profile)) S.profile = {};
 };
-fixState();
+if (S) fixState();
 const GOAL = 10; // default weekly set goal per muscle
 const goal = m => (S.goals[m] > 0 ? S.goals[m] : GOAL);
 // A goal typed or stepped in the dialog: whole sets, 1 to 50; anything unreadable falls back to `def`.
@@ -149,10 +164,77 @@ const goalIn = (v, def) => {
   return Number.isFinite(n) ? Math.max(1, Math.min(50, n)) : def;
 };
 function save() {
-  try {
-    localStorage.setItem(LS, JSON.stringify(S));
-  } catch (x) {}
+  LLStore.save(S);
 }
+/* Re-render after merged changes arrived, but not while someone is typing, dragging or in a dialog. */
+let stale = false;
+function refresh() {
+  if (!S || document.body.classList.contains('gated')) return;
+  const f = document.activeElement;
+  if (
+    dr ||
+    document.querySelector('.ov') ||
+    (f && f.closest && f.closest('#app') && /INPUT|SELECT|TEXTAREA/.test(f.tagName))
+  )
+    stale = true;
+  else render();
+}
+addEventListener('focusout', () =>
+  setTimeout(() => stale && !document.querySelector('.ov') && ((stale = false), render()), 0)
+);
+/* Profile button, top right of every screen: the avatar (initial in the chosen plate colour) opens Settings. In
+   Drive mode it carries a small status dot (saved, saving), and problems show as a chip beside it: Offline,
+   Sign in again (tap to sign in) or Not saved (tap to retry). */
+const CHIP = { offline: 'Offline', reconnect: 'Sign in again', error: 'Not saved' };
+function me() {
+  const a = LLStore.account || {},
+    p = (S && S.profile) || {},
+    name = (p.name || a.name || '').trim();
+  return {
+    name,
+    email: a.email || '',
+    color: [0, 1, 2, 3].includes(p.color) ? p.color : 1,
+    initial: name.charAt(0).toUpperCase()
+  };
+}
+const PERSON =
+  '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="9" r="4"/><path d="M4.5 20c1.2-3.6 4-5.5 7.5-5.5s6.3 1.9 7.5 5.5"/></svg>';
+const avatar = (m, cls = '') =>
+  `<span class="av ${cls}" style="--g:var(--c${m.color});--on:var(--on${m.color})">${m.initial ? e(m.initial) : PERSON}</span>`;
+function paintMe() {
+  let b = document.getElementById('me'),
+    c = document.getElementById('sync');
+  if (!b) {
+    b = document.createElement('button');
+    b.id = 'me';
+    b.dataset.a = 'settings';
+    c = document.createElement('button');
+    c.id = 'sync';
+    c.dataset.a = 'sync';
+    document.body.append(c, b);
+    document.body.classList.add('hasme');
+  }
+  const st = LLStore.status,
+    m = me();
+  b.className = 'me ' + st;
+  b.hidden = view === 'settings';
+  b.innerHTML = avatar(m) + (LLStore.mode === 'drive' ? '<i aria-hidden="true"></i>' : '');
+  b.setAttribute('aria-label', 'Settings' + (m.name ? ', ' + m.name : ''));
+  c.className = 'sync ' + st;
+  c.hidden = view === 'settings' || !CHIP[st];
+  c.innerHTML = '<i aria-hidden="true"></i>' + (CHIP[st] || '');
+  c.setAttribute('aria-label', syncLine() || CHIP[st] || '');
+  const l = document.getElementById('syncmsg');
+  if (l) l.textContent = syncLine();
+}
+const syncLine = () =>
+  LLStore.message ||
+  {
+    synced: 'All changes saved to your account.',
+    syncing: 'Saving…',
+    offline: 'Offline. Changes will be saved to your account when you’re back online.'
+  }[LLStore.status] ||
+  '';
 function savePlan() {
   S.pm = Date.now();
   save();
@@ -164,8 +246,8 @@ function toast(m) {
   clearTimeout(tt);
   tt = setTimeout(() => t.classList.remove('show'), 2200);
 }
-/* Theme: 'system' (follow the phone), 'light' or 'dark'. A per-device setting under its own key, so it's not in
-   S or in backups. index.html applies the same rule before the first paint; applyTheme() keeps it current. */
+/* Theme: 'system' (follow the phone), 'light' or 'dark'. Saved in the profile (S.profile.theme, synced with the
+   account) and mirrored in localStorage 'liftlog.theme' so index.html can apply it before the first paint. */
 const TK = 'liftlog.theme',
   osDark = matchMedia('(prefers-color-scheme: dark)');
 let theme = 'system';
@@ -180,7 +262,15 @@ function applyTheme() {
     .querySelectorAll('meta[name=theme-color]')
     .forEach(m => m.setAttribute('content', d ? '#161a23' : '#eceef3'));
 }
+function setTheme(t) {
+  theme = t;
+  try {
+    localStorage.setItem(TK, t);
+  } catch (x) {}
+  applyTheme();
+}
 applyTheme();
+if (S && S.profile.theme && S.profile.theme !== theme) setTheme(S.profile.theme);
 osDark.addEventListener('change', applyTheme);
 
 /* ---------- 3. Body map ---------- */
@@ -654,6 +744,44 @@ const mix = l => {
   l.forEach(x => (c[gi(x.muscle)] += +x.sets || 0));
   return `<span class="mix">${c.map((v, g) => (v ? `<i style="flex:${v};background:var(--c${g})"></i>` : '')).join('')}</span>`;
 };
+/* Settings: the profile (from the Google account, with a display name and colour you can change; both are saved
+   with the account), appearance, saved workouts, backup, What's new, and Sign out. */
+const SW = ['Push red', 'Pull blue', 'Legs yellow', 'Core green'];
+function settingsView() {
+  const m = me(),
+    acct = LLStore.mode === 'drive' && LLStore.account,
+    row = (a, icon, title, sub) =>
+      `<button class="lgb" data-a="${a}">${icon}<span><b>${title}</b><small>${sub}</small></span><svg class="cv" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>`;
+  return (
+    `<button class="back" data-a="nav" data-v="${prevView}">${I.back}Back</button><div class="hd"><h1>Settings</h1></div>` +
+    `<div class="prof">${avatar(m, 'lg')}<span><b>${e(m.name || 'You')}</b><small>${acct ? e(m.email) : 'Saved on this phone'}</small>${acct ? `<small id="syncmsg">${e(syncLine())}</small>` : ''}</span></div>` +
+    `<label>Display name</label><input class="f" data-f="pname" value="${e(S.profile.name || '')}" placeholder="${e((LLStore.account && LLStore.account.name) || 'Your name')}" maxlength="40" autocomplete="off">` +
+    `<label>Colour</label><div class="sws" role="radiogroup" aria-label="Profile colour">${[0, 1, 2, 3]
+      .map(
+        c =>
+          `<button class="swc${c === m.color ? ' on' : ''}" role="radio" aria-checked="${c === m.color}" aria-label="${SW[c]}" data-a="pcolor" data-c="${c}" style="--g:var(--c${c});--on:var(--on${c})">${c === m.color ? CK : ''}</button>`
+      )
+      .join('')}</div>` +
+    `<div class="sh"><h2>Appearance</h2></div>` +
+    themeRow() +
+    `<div class="sh"><h2>Workouts</h2></div>` +
+    row(
+      'logs',
+      '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M14 20h6"/></svg>',
+      'Edit a saved workout',
+      'Change what was logged on a past day'
+    ) +
+    BK +
+    `<div class="sh"><h2>About</h2></div>` +
+    row(
+      'wn',
+      '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.2 5.4L20 9l-4.4 3.8L17 19l-5-3.2L7 19l1.4-6.2L4 9l5.8-.6z"/></svg>',
+      'What’s new',
+      'The latest changes to Lift Log'
+    ) +
+    (acct ? `<button class="btn dng so" data-a="signout">Sign out</button>` : '')
+  );
+}
 function planView() {
   const t = dow(new Date());
   return (
@@ -664,12 +792,7 @@ function planView() {
       return l.length
         ? `<div class="day full" data-day="${i}"><span class="grip" data-drag="${i}" aria-label="Drag to move">${GRIP}</span><div class="mid"><div class="dn">${d}${b}</div><div class="ls">${l.map(x => e(x.name)).join(', ')}</div><div class="mx">${mix(l)}<small>${l.length} exercises, ${l.reduce((a, x) => a + x.sets, 0)} sets</small></div></div><button class="btn alt" data-a="open" data-day="${i}">Edit</button></div>`
         : `<div class="day rest" data-day="${i}"><div class="mid"><div class="dn">${d}${b}</div><small>Rest day</small></div><button class="btn ico" data-a="add" data-day="${i}">${I.plus}Add workout</button></div>`;
-    }).join('') +
-    `<details class="adv"${advOpen ? ' open' : ''}><summary><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/></svg><span>Advanced settings</span><svg class="cv" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary><div class="advb">` +
-    themeRow() +
-    `<button class="lgb" data-a="logs"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M14 20h6"/></svg><span><b>Edit a saved workout</b><small>Change what was logged on a past day</small></span><svg class="cv" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>` +
-    BK +
-    `</div></details><button class="wnl" data-a="wn">What’s new in this version</button>`
+    }).join('')
   );
 }
 const chips = x =>
@@ -756,7 +879,7 @@ function logsView() {
   const ks = Object.keys(S.logs).sort().reverse(),
     y = new Date().getFullYear();
   return (
-    `<button class="back" data-a="back">${I.back}All days</button><div class="hd"><h1>Saved workouts</h1><p class="sub">Pick a day to change what was logged, for example to add auxiliary muscles to an older workout.</p></div>` +
+    `<button class="back" data-a="back">${I.back}Settings</button><div class="hd"><h1>Saved workouts</h1><p class="sub">Pick a day to change what was logged, for example to add auxiliary muscles to an older workout.</p></div>` +
     (ks.length
       ? ks
           .map(k => {
@@ -907,11 +1030,16 @@ function render() {
       ? home()
       : view === 'stats'
         ? stats()
-        : editLog === 'pick'
-          ? logsView()
+        : view === 'settings'
+          ? editLog === 'pick'
+            ? logsView()
+            : logMode()
+              ? dayView()
+              : settingsView()
           : editing()
             ? dayView()
             : planView();
+  paintMe();
   mount();
   if (view === 'home') paint();
   const s = document.querySelector('.ex.sel');
@@ -949,7 +1077,18 @@ document.addEventListener('click', ev => {
     r = t.closest('[data-id]'),
     id = r && r.dataset.id,
     d = +t.dataset.day;
-  if (a === 'nav') {
+  if (a === 'settings') {
+    clean();
+    if (view !== 'settings') prevView = view;
+    view = 'settings';
+    editDay = editLog = cur = null;
+    render();
+    scrollTo(0, 0);
+  } else if (a === 'pcolor') {
+    S.profile.color = +t.dataset.c;
+    save();
+    render();
+  } else if (a === 'nav') {
     clean();
     view = t.dataset.v;
     editDay = null;
@@ -990,7 +1129,7 @@ document.addEventListener('click', ev => {
     clean();
     if (logMode()) editLog = 'pick';
     else {
-      editLog = null;
+      editLog = null; // from the saved-workouts list back to Settings, or from a plan day back to all days
       editDay = null;
     }
     cur = null;
@@ -1010,6 +1149,24 @@ document.addEventListener('click', ev => {
     saveCur();
     render();
   } else if (a === 'wn') whatsNew();
+  else if (a === 'signin') signIn(t);
+  else if (a === 'sync') {
+    if (LLStore.status === 'reconnect') LLStore.reconnect();
+    else {
+      toast(syncLine() || CHIP[LLStore.status] || '');
+      if (LLStore.status !== 'syncing') LLStore.syncNow();
+    }
+  } else if (a === 'signout')
+    ask(
+      'Sign out?',
+      LLStore.pending
+        ? 'Some changes haven’t been saved to your account yet. Signing out now loses them.'
+        : 'Your workouts stay with your account. Sign in again any time to get them back.',
+      [
+        { t: 'Cancel' },
+        { t: 'Sign out', k: 'dng', c: LLStore.pending ? 'Tap again to lose those changes' : '', f: signOut }
+      ]
+    );
   else if (a === 'pickm') pickMain();
   else if (a === 'aux') {
     const x = curList().find(x => x.id === cur);
@@ -1038,11 +1195,9 @@ document.addEventListener('click', ev => {
     const i = t.parentNode.querySelector('input');
     i.value = goalIn(goalIn(i.value, GOAL) + +t.dataset.d, GOAL);
   } else if (a === 'theme') {
-    theme = t.dataset.t;
-    try {
-      localStorage.setItem(TK, theme);
-    } catch (x) {}
-    applyTheme();
+    setTheme(t.dataset.t);
+    S.profile.theme = theme;
+    save();
     document.querySelectorAll('.seg button').forEach(b => {
       b.classList.toggle('on', b.dataset.t === theme);
       b.setAttribute('aria-checked', b.dataset.t === theme);
@@ -1053,13 +1208,6 @@ document.addEventListener('click', ev => {
     t.setAttribute('aria-expanded', yearOpen);
   }
 });
-addEventListener(
-  'toggle',
-  ev => {
-    if (ev.target.classList && ev.target.classList.contains('adv')) advOpen = ev.target.open;
-  },
-  true
-);
 document.addEventListener('keydown', ev => {
   if ((ev.key === 'Enter' || ev.key === ' ') && ev.target.dataset && ev.target.dataset.a === 'year') {
     ev.preventDefault();
@@ -1071,6 +1219,15 @@ document.addEventListener('input', ev => {
   if (!f) return;
   const v = ev.target.value,
     n = Math.max(0, Math.min(99, +v || 0));
+  if (f === 'pname') {
+    S.profile.name = v.slice(0, 40);
+    save();
+    paintMe();
+    const av = document.querySelector('.prof');
+    if (av)
+      av.outerHTML = `<div class="prof">${avatar(me(), 'lg')}${av.querySelector('span:last-child').outerHTML}</div>`;
+    return;
+  }
   if (f === 's') {
     const it = S.active && S.active.items.find(x => x.id === ev.target.closest('[data-id]').dataset.id);
     if (it) {
@@ -1269,15 +1426,65 @@ function whatsNew() {
   });
   document.body.appendChild(o);
 }
-if (S.active && S.active.date !== key(new Date())) finish(true);
-render();
-try {
-  const u = typeof UPDATES !== 'undefined' && UPDATES[0];
-  if (u && localStorage.getItem(SEEN) !== String(u.id)) {
-    if (firstRun) localStorage.setItem(SEEN, String(u.id));
-    else whatsNew();
+/* Sign-in screen (Drive mode, nobody signed in on this device). */
+const GLOGO =
+  '<svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.6 5.4 2.6 13.3l7.9 6.1C12.4 13.7 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.1 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.4c-.5 2.9-2.2 5.3-4.6 6.9l7.4 5.8c4.3-4 6.9-9.9 6.9-17.2z"/><path fill="#FBBC05" d="M10.5 28.6c-.5-1.4-.8-3-.8-4.6s.3-3.2.8-4.6l-7.9-6.1C.9 16.6 0 20.2 0 24s.9 7.4 2.6 10.7l7.9-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.4-5.8c-2.1 1.4-4.8 2.3-8.5 2.3-6.3 0-11.6-4.2-13.5-9.9l-7.9 6.1C6.6 42.6 14.6 48 24 48z"/></svg>';
+function gate(err) {
+  document.body.classList.add('gated');
+  app.innerHTML = `<div class="gate"><svg class="gbar" viewBox="0 0 200 120" aria-hidden="true"><rect x="10" y="56" width="180" height="8" rx="4" fill="var(--mut)"/>${[
+    0, 1, 2, 3
+  ]
+    .map(
+      g =>
+        `<rect x="${72 - g * 16}" y="${16 + g * 9}" width="12" height="${88 - g * 18}" rx="5" fill="var(--c${g})"/><rect x="${116 + g * 16}" y="${16 + g * 9}" width="12" height="${88 - g * 18}" rx="5" fill="var(--c${g})"/>`
+    )
+    .join(
+      ''
+    )}</svg><h1>Lift Log</h1><button class="gbtn" data-a="signin">${GLOGO}<span>Continue with Google</span></button>${err ? `<p class="gerr" role="alert">${e(err)}</p>` : ''}</div>`;
+}
+async function signIn(b) {
+  b.disabled = true;
+  b.querySelector('span').textContent = 'Signing in…';
+  try {
+    S = await LLStore.signIn();
+    fixState();
+    if (S.profile.theme && S.profile.theme !== theme) setTheme(S.profile.theme);
+    document.body.classList.remove('gated');
+    startup();
+  } catch (x) {
+    gate(
+      navigator.onLine === false
+        ? 'You’re offline. Connect to the internet to sign in.'
+        : 'Sign-in didn’t finish. Try again.'
+    );
   }
-} catch (x) {}
+}
+async function signOut() {
+  await LLStore.signOut();
+  if (chart) {
+    chart.destroy();
+    chart = null;
+  }
+  S = null;
+  view = 'home';
+  editDay = editLog = cur = null;
+  gate();
+  toast('Signed out');
+}
+function startup() {
+  view = 'home';
+  if (S.active && S.active.date !== key(new Date())) finish(true);
+  render();
+  try {
+    const u = typeof UPDATES !== 'undefined' && UPDATES[0];
+    if (u && localStorage.getItem(SEEN) !== String(u.id)) {
+      if (firstRun) localStorage.setItem(SEEN, String(u.id));
+      else whatsNew();
+    }
+  } catch (x) {}
+}
+if (S) startup();
+else gate();
 try {
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
 } catch (x) {}

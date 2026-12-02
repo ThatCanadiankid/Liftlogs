@@ -1,12 +1,16 @@
 // Cache-first service worker. Bump VERSION on every release (tools/release.py does it) so installed
 // phones download the new files; the old cache is deleted when the new worker activates.
-const VERSION = 'liftlog-v22';
+const VERSION = 'liftlog-v25';
 const FILES = [
   './',
   './index.html',
   './styles.css',
   './app.js',
   './updates.js',
+  './sync-core.js',
+  './config.js',
+  './drive.js',
+  './store.js',
   './vendor/body-muscles.umd.min.js',
   './fonts/archivo-variable.woff2',
   './manifest.webmanifest',
@@ -34,5 +38,8 @@ self.addEventListener('activate', e =>
 );
 self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET') return;
+  // Only the app's own files: Google sign-in and Drive requests (which carry the user's token and data) go straight
+  // to the network, never into the cache.
+  if (new URL(e.request.url).origin !== location.origin) return;
   e.respondWith(caches.match(e.request).then(r => r || fetch(e.request)));
 });

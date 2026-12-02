@@ -1,6 +1,6 @@
 # Lift Log: context for Claude Code
 
-Lift Log is a mobile-first workout checklist built as a Progressive Web App. One person uses it: the owner of this repo. It is hosted on GitHub Pages, served straight from the `main` branch, so the app is at https://thatcanadiankid.github.io/Liftlogs/app/, and they run it installed on an Android phone in dark mode. It used to be self-hosted with Caddy; see "Release and deploy". It is plain HTML, CSS and JavaScript with no framework, no bundler and no backend. All data lives in the phone's browser storage.
+Lift Log is a mobile-first workout checklist built as a Progressive Web App. One person uses it: the owner of this repo. It is hosted on GitHub Pages, served straight from the `main` branch, so the app is at https://thatcanadiankid.github.io/Liftlogs/app/, and they run it installed on an Android phone in dark mode. It used to be self-hosted with Caddy; see "Release and deploy". It is plain HTML, CSS and JavaScript with no framework, no bundler and no backend. Users sign in with Google, and each user's data lives in their own Google Drive's appDataFolder (see "Storage and sync"). The OAuth client ID was set on 2026-12-02 (`app/config.js`); the standalone build still runs local-only, with data in the phone's browser storage.
 
 The app was built in a long chat session before this repo existed. This file captures everything from that session that matters. Read it fully before changing anything.
 
@@ -8,7 +8,9 @@ The app was built in a long chat session before this repo existed. This file cap
 
 1. **Don't break existing behaviour.** Everything under "Behaviour" below was asked for explicitly and tested. When a change touches it, run `python3 tests/run_all.py`. All tests must pass before you call the work done.
 2. **Body-map changes must be checked visually.** The muscle library's region names don't match the anatomy it draws (details below). Never change a mapping based on region names alone. Render it, look at it, and update the expected counts in `tests/test_muscle_counts.py` on purpose.
-3. **Keep user data compatible.** The localStorage key `liftlog.v1`, the shape of `S`, and the backup JSON format (`{app:'liftlog', v:1, exportedAt, data:S}`) must keep loading. If you must change the shape, write a migration that runs on load, and keep import working for old backups.
+3. **Keep user data compatible.** The shape of `S`, the Drive files (`schemaVersion` 1), the local-only key `liftlog.v1` and the backup JSON format (`{app:'liftlog', v:1, exportedAt, data:S}`) must keep loading. If a Drive file's shape changes, bump `SCHEMA` in `sync-core.js` and add a step to `MIGRATIONS`; files from a newer schema are never overwritten. Keep import working for old backups.
+3a. **Storage goes through `LLStore` only, and user content goes nowhere else.** app.js reads `S`, changes it, and calls `save()`; it never touches Drive, tokens or the cache directly. Never add analytics, error reporting, logging or any other network call that could carry user content; the only hosts the app may contact are its own origin, `accounts.google.com` (the GIS script) and `www.googleapis.com` (Drive and userinfo). `test_drive.py` checks this.
+3b. **Never change `googleClientId` in `app/config.js` once it's set.** User data in the appDataFolder belongs to that client ID; a different one orphans everyone's data.
 4. **Bump the service-worker version with every change to `app/`.** Run `python3 tools/release.py` and commit the new `VERSION` in `app/sw.js` with the change. Pages serves the repo as-is and the service worker is cache-first, so without a new `VERSION` installed phones keep serving the old files forever.
 5. **No frameworks, build tools, or CDN dependencies in `app/`.** The app must work offline once installed. Third-party code goes in `app/vendor/` with its licence, and gets added to the `FILES` list in `app/sw.js`.
 6. **Look at it on a phone screen.** Check changes at 390x844 in both dark and light themes. `python3 tests/screenshots.py` writes every screen to `tests/shots/`; open the images and look before saying something looks right.
@@ -22,8 +24,12 @@ The app was built in a long chat session before this repo existed. This file cap
 app/                      Everything the website serves. Published to GitHub Pages as-is
   index.html              Markup shell: head metas, <main id="app">, #toast, bottom <nav>, script/style tags
   styles.css              All styles. Light tokens in :root, dark tokens in :root[data-theme='dark']
-  app.js                  The whole app (about 1000 lines, 10 numbered sections, see its header comment)
+  app.js                  The whole app (about 1500 lines, 10 numbered sections, see its header comment)
   updates.js              UPDATES: the "What's new" summaries, newest first (see ground rule 8)
+  config.js               LL_CONFIG: googleClientId (empty = local-only; NEVER change once set) and sync timings
+  sync-core.js            LLSync: pure sync logic (collections, per-key stamps, three-way merge, schema migrations)
+  drive.js                LLAuth (Google Identity Services token model) and LLDrive (Drive REST v3, appDataFolder)
+  store.js                LLStore: the storage interface app.js uses (Drive mode or local mode)
   vendor/body-muscles.umd.min.js   @emmorts/body-muscles 2.1.1 (Apache-2.0). Never edit
   fonts/archivo-variable.woff2     Archivo variable subset, axes wght 100-900 and wdth 62-125 (OFL)
   sw.js                   Cache-first service worker. VERSION and FILES list
@@ -33,6 +39,7 @@ tools/release.py          Bumps sw.js VERSION, writes dist/lift-log-app.zip and 
 tools/make_icons.py       Regenerates the three PNG icons (Pillow)
 tests/                    Playwright (Python) tests and the screenshot tool. See "Testing"
 reference/claude-artifact-version.html   Older variant published as a claude.ai artifact. Not maintained, see below
+SETUP.md                  The user's manual Google Cloud steps (project, Drive API, consent screen, Web client, origins)
 dist/                     Build output (git-ignored)
 .prettierrc.json          Formatting used for app/ (npx prettier --write app/). .prettierignore keeps vendor/ out
 ```
@@ -50,14 +57,31 @@ Test setup, done once: `pip install -r requirements-dev.txt` then `python3 -m pl
 ## How app.js works
 
 - **Rendering:** each view is an HTML string built by `home()`, `planView()`, `dayView()` or `stats()`, then put into `<main id="app">` by `render()`. `render()` destroys and recreates the body-map chart each time. During a live workout, `paint()` updates the map, the Push/Pull/Legs/Core strip and the progress text in place without a full re-render.
-- **Events:** one delegated `click` listener routes on `data-a` attributes (`nav, begin, resume, delsave, fin, tog, add, open, back, sel, up, down, del, addex, exp, imp, gstep, year, theme, aux, pickm, wn, logs, openlog, done`). One `input` listener handles `data-f` fields (`s` = sets in a live workout; `name`, `sets` in the day editor). Dragging uses pointer events on `[data-drag]` handles.
+- **Events:** one delegated `click` listener routes on `data-a` attributes (`nav, begin, resume, delsave, fin, tog, add, open, back, sel, up, down, del, addex, exp, imp, gstep, year, theme, aux, pickm, wn, logs, openlog, done, settings, pcolor, signin, signout, sync`). One `input` listener handles `data-f` fields (`s` = sets in a live workout; `name`, `sets` in the day editor; `pname` = display name in Settings). Dragging uses pointer events on `[data-drag]` handles.
 - **Dialogs:** `ask(title, msg, buttons, extra)`. A button with `c:` needs a second tap and shows that text on the first tap; Discard uses this. `extra` is optional HTML above the buttons (the goal stepper), and `ask` returns the overlay so a button's `f` can read inputs from it.
 - **Long press:** holding a `.ring` for 450 ms opens `goalDialog()`; moving more than 10px cancels (so the row still scrolls). The click that can follow the release is swallowed once (within 300 ms) so it can't hit the new dialog.
-- **Globals:** `S` (state), `view` (`home|edit|stats`), `editDay` (0-6 or null), `editLog` (null, `'pick'` for the saved-workouts list, or the date key of the saved workout being edited), `advOpen`, `cur` (expanded exercise id), `dr` (drag state), `lp` (long-press state), `yearOpen` (heatmap shows the year), `chart`, `tone` (the map's colour function), `theme` (`system|light|dark`) and `VR` (paint values for the split regions, keyed by clone class).
-- **Saving:** `save()` writes `S` to localStorage. `savePlan()` also stamps `S.pm`; call it after any plan edit. (The artifact variant's cloud-sync code, `col` and `sync()`, was removed from this app.)
+- **Globals:** `S` (state), `view` (`home|edit|stats`), `editDay` (0-6 or null), `editLog` (null, `'pick'` for the saved-workouts list, or the date key of the saved workout being edited; both live under `view = 'settings'`), `prevView` (where Settings' back link goes), `cur` (expanded exercise id), `dr` (drag state), `lp` (long-press state), `yearOpen` (heatmap shows the year), `chart`, `tone` (the map's colour function), `theme` (`system|light|dark`) and `VR` (paint values for the split regions, keyed by clone class).
+- **Saving:** `save()` hands `S` to `LLStore.save()`. `savePlan()` also stamps `S.pm`; call it after any plan edit. Merged changes from another device arrive through `LLStore`'s `onChange`, which replaces `S` and calls `refresh()` (re-renders, but defers while an input is focused, a drag is on or a dialog is open). Script order in `index.html`: vendor library, `sync-core.js`, `config.js`, `drive.js`, `store.js`, `updates.js`, `app.js`.
 - **Days:** day indexes are Monday = 0 to Sunday = 6 (`dow()`). Dates are local `YYYY-MM-DD` strings (`key()`).
 
-## Data model (localStorage `liftlog.v1`)
+## Storage and sync
+
+`LLStore` (store.js) has two modes, picked at load:
+- **local**: `LL_CONFIG.googleClientId` is empty, or the page is `file://` (the standalone build). `S` lives in localStorage `liftlog.v1`, no sign-in. This is how the app worked before Drive sync. The tests run in this mode: `tests/helpers.py`'s `serve()` hands out `config.js` with the client ID blanked (`local_only()`), and `run_all.py` blanks it in the standalone build it tests.
+- **drive**: a client ID is set and the page is http(s). Google Drive's appDataFolder is the source of truth.
+
+Drive mode in detail:
+- **Files:** `plan.json`, `logs.json`, `goals.json`, `profile.json`, each `{app:'liftlog', schemaVersion:1, items, stamps}` in the appDataFolder (`spaces=appDataFolder`, `parents:['appDataFolder']`). `items` keys: plan days `"0".."6"`, log dates, muscle names, and the profile's `name`, `color` (0-3) and `theme`. The workout in progress (`S.active`) is **not** synced: it's kept on the device only in localStorage `liftlog.active` (expendable, survives reopening, cleared on sign-out), and a save that changes nothing synced doesn't start a sync. `stamps[key]` is the time that key last changed (set by `LLSync.restamp` when `save()` sees it changed). File ids are cached after the first lookup; if two files share a name, the oldest wins; a 404 on a cached id re-creates the file.
+- **Sync:** `save()` restamps and marks changed collections dirty, writes the cache, and syncs after `saveDebounceMs`. Each pass checks every collection: if Drive's `headRevisionId` differs from the cached base (or there's no base), it downloads, migrates, merges `LLSync.merge(base, local, remote)`, applies the result to `S`, and writes the merged file only if it differs from Drive; otherwise it writes local changes if dirty. Also synced on the `online` event, on returning to the app (`visibilitychange`), and every `retryMs` while offline or after a temporary error.
+- **Merge strategy:** three-way per key against the last-synced copy: a one-sided change wins; both sides changed to the same value is fine; an edit beats a delete; otherwise the newer stamp wins, ties to this device. Drive has no conditional write, so a write by another device landing between the revision check and our write is still overwritten for the keys we changed (a window of one request).
+- **Cache:** localStorage `liftlog.cache` holds the account (sub, email, name), local and base copies, revisions, file ids, dirty collections and the legacy flag. It's disposable: if it's gone, the app asks for sign-in and reloads from Drive. Sign-out revokes the token and deletes it; `liftlog.theme` and `liftlog.seen` (device preferences, not user content) stay.
+- **Legacy migration:** at sign-in, data in `liftlog.v1` becomes the local copy (`LLSync.fromLegacy`: plan days stamped with `pm`, logs with `finishedAt`), all collections dirty, and is merged with whatever is already in Drive. `liftlog.v1` is deleted only after a sync pass ends with nothing dirty. A brand-new user (nothing in Drive, nothing on the phone) gets `sample()` uploaded.
+- **Auth:** `LLAuth` uses GIS `initTokenClient` with scopes `drive.appdata openid profile email`; no client secret, no refresh token, the access token in memory only. Interactive requests use `prompt: ''`; silent renewal uses `prompt: 'none'` with `login_hint`, scheduled `renewMarginMs` before expiry and tried on app open. Browsers may block the GIS popup without a tap, so silent renewal can fail: the status becomes `reconnect` and tapping the "Sign in again" chip calls `LLStore.reconnect()`. Unsynced changes stay dirty in the cache. The GIS script is loaded from Google on demand (it can't be bundled), which is the one exception to ground rule 5.
+- **Errors (`LLDrive.call`):** a 401 invalidates the token and retries once with a fresh one, then asks to reconnect; 403 `storageQuotaExceeded` is a `QuotaError` ("Drive is full", no automatic retry until the next change or a tap); other 403s (not rate limits) ask to reconnect; 429, 5xx and rate-limit 403s retry with exponential backoff and jitter up to `maxRetries`; a network failure or `requestTimeoutMs` timeout is `offline`.
+- **Newer schema:** a file with `schemaVersion` above `SCHEMA` makes that collection read-only (never written) and the status an error asking to update the app.
+- **Status:** `LLStore.status` is `local | syncing | synced | offline | reconnect | error`, with `LLStore.message`; `paintMe()` draws the profile button's status dot and, for `offline`/`reconnect`/`error`, the chip beside it.
+
+## Data model (`S`, in memory; stored as described above)
 
 ```
 S = {
@@ -68,11 +92,12 @@ S = {
   logs: { "YYYY-MM-DD": { date, week:"YYYY-MM-DD" (that week's Monday), weekday:0-6,
                           startedAt, finishedAt, exercises:[{name,muscle,aux,sets,done}],
                           setsByMuscle:{ Chest:8, Triceps:1.5, ... } } },  // only finished (saved) workouts
-  goals: { Chest: 12, ... }        // weekly set goal per muscle; missing = GOAL (10). Added with Stats
+  goals: { Chest: 12, ... },       // weekly set goal per muscle; missing = GOAL (10). Added with Stats
+  profile: { name?, color?, theme? } // display name (max 40), avatar colour 0-3 (default 1, blue), 'system'|'light'|'dark'
 }
 ```
 
-- A fresh install seeds a sample plan (Mon/Wed/Fri). `fixState()` runs on load and after import: it makes sure plan keys 0-6 exist and that `goals` is an object, so saves and backups from before Stats still load. `goal(m)` reads a goal with the default.
+- A fresh install seeds a sample plan (Mon/Wed/Fri). `fixState()` runs on load and after import: it makes sure plan keys 0-6 exist and that `goals` and `profile` are objects, so saves and backups from before Stats still load. `goal(m)` reads a goal with the default.
 - If `active.date` isn't today when the app loads, the workout is finished quietly: it's saved if anything was ticked, otherwise dropped.
 - **Auxiliary muscles** (requested 2026-11-30): `muscle` is the exercise's main muscle, and the optional `aux` array lists auxiliary muscles (never the main one; `auxOf(x)` reads it safely, so older data without `aux` works). `muscleSets(items)` gives the main muscle the full sets and each auxiliary muscle `AUX` (0.5) of them: the user's example is 3 sets of close-grip bench = 3 Chest, 1.5 Front Delt, 1.5 Triceps. `setsByMuscle` is saved that way, so it can hold halves. Counts of sets *done* (the "Saved for today" banner, the Stats summary line, the heatmap shading) use `logSets()`, which sums real sets from `exercises`, not `setsByMuscle`. The Push/Pull/Legs/Core strip and the plan mix bar count the main muscle only. The Today map shows auxiliary muscles in a muted shade (details under "Today's colours").
 - `muscle` is one of the 19 names in `M`: Chest, Front Delt, Lateral Delt, Rear Delt, Biceps, Triceps, Forearms, Abs, Obliques, Traps, Upper Back, Lats, Lower Back, Glutes, Quads, Adductors, Abductors, Hamstrings, Calves. Abductors was added on 2026-12-01; adding a muscle needs no migration (its goal defaults to 10).
@@ -91,7 +116,13 @@ S = {
 - **Discard:** drops the workout and also deletes any saved log for today, so the Saved banner goes away.
 - **Rest day** (empty plan for today): a sleepy blue plate illustration with floating Zs, plus one of five rotating light-hearted messages. There is no button.
 
-**What's new** (requested 2026-12-01): when the app runs with a top `UPDATES` entry it hasn't shown on this device, it slides up a bottom sheet titled "What's new" with that entry's items (coloured dot, bold title, one-line description) and a "Got it" button. "Got it" or tapping outside closes it and stores the entry's `id` in localStorage `liftlog.seen` (per device, outside `S` and backups). A fresh install (nothing saved under `liftlog.v1`) doesn't get the sheet; it just records the id. An underlined "What's new in this version" link at the very bottom of Edit plan reopens it.
+**Google sign-in and sync** (requested 2026-12-02; Drive mode only, see "Storage and sync"):
+- **Sign-in screen** (`gate()`, the first-run screen) whenever nobody is signed in on this device, existing users included: only the plate-coloured barbell, "Lift Log" and a "Continue with Google" button (Google's G). The user asked for it minimal, with no privacy copy ("I don't care to advertise") and no notice about moving data; present it as signing in, not as linking Google Drive. The dock and profile button are hidden. A cancelled or failed sign-in shows a red line under the button.
+- **Profile button** (`#me`) at the top right of every screen except Settings (it scrolls with the page so it never covers content): the avatar, i.e. the display name's initial (or a person icon) on the chosen plate colour. Tapping it opens Settings. In Drive mode a small dot shows the state: green saved, blue blinking saving, grey offline, red error, yellow sign in again. Only problems get a chip to its left (`#sync`): Offline, "Sign in again" (tap: `LLStore.reconnect()`) or "Not saved" (tap: shows the detail and retries). Wording always talks about the account, never Drive.
+- **Sign out** is at the bottom of Settings. Signing out with unsynced changes says so and needs a second tap.
+- After signing in, an existing user (data on the phone) sees the "What's new" sheet as usual; a brand-new user doesn't.
+
+**What's new** (requested 2026-12-01): when the app runs with a top `UPDATES` entry it hasn't shown on this device, it slides up a bottom sheet titled "What's new" with that entry's items (coloured dot, bold title, one-line description) and a "Got it" button. "Got it" or tapping outside closes it and stores the entry's `id` in localStorage `liftlog.seen` (per device, outside `S` and backups). A fresh install (nothing saved under `liftlog.v1`) doesn't get the sheet; it just records the id. The "What's new" row in Settings (under About) reopens it.
 
 **Toasts:** centred on screen, with a pop-in animation, gone after about 2.2 seconds.
 
@@ -104,9 +135,9 @@ S = {
   - While dragging, the card tilts with horizontal movement, rest days pulse softly, and the hovered day (rest or filled) gets a solid outline and a glow. On Android, it vibrates on pick-up, on hover and on drop.
   - On drop, the card slides into its new slot and settles flat, the target day plays a bounce with a ring flash, and the toast "Moved to Tuesday" (or whichever day) appears. On a swap, the other workout's card slides into the dragged card's old slot at the same time (`.swapping`), both days bounce, and the toast reads "Swapped Monday and Wednesday". Dropping on nothing glides the card back.
 - **Day editor:** opened with Edit or Add workout. There's a back link to all days, and the exercises are listed with numbered discs in their group colour; collapsed rows read "Chest + Front Delt, Triceps, 4 sets". Tapping one expands it to the main muscle, Name, Auxiliary muscles (toggle chips for the other 18 muscles in group order, "count as half a set"), Default sets, and Up / Down / Delete. Picking an auxiliary muscle as the main one removes it from the auxiliary list. **The main muscle is "front and center"** (requested 2026-11-30, and the user asked that it not look like the auxiliary chips): a large button at the top of the open exercise, tinted in the group colour, with a weight-plate disc (`PLATE`), "Main muscle", the name in wide heavy type, a group pill and a chevron. It opens `pickMain()`, a bottom sheet titled "Main muscle" with 19 large tiles (plate disc + name) in two columns under Push/Pull/Legs/Core headings; the current one is filled with its group colour and ticked. Tapping a tile saves and closes; tapping outside closes. "Add exercise" adds a new one and focuses its name. Exercises with an empty name are removed when you leave the day.
-- **Advanced settings** (requested 2026-12-01): a collapsible row at the bottom of Edit plan (gear icon, like the Backup row), closed by default, holding the theme picker, "Edit a saved workout" and Backup & restore, in that order. Its open state is remembered while the app is open (`advOpen`). Below it sits the "What's new in this version" link.
-- **Edit a saved workout** (requested 2026-12-01; the user's workout from before auxiliary muscles existed needed them added): "Edit a saved workout" opens `logsView()`, every saved workout newest first (day-of-month disc, date, the done exercises, real set total). Tapping one opens the same day editor as a plan day (`dayView()` with `editLog` set to the date key): heading is the weekday with "Saved workout, <date>" below, back link "Saved workouts", and each open exercise also has a Done toggle ("Done: counts in your stats" / "Not done: left out of your stats"); "Sets" replaces "Default sets"; exercises that weren't done are faded and say "not done". Added exercises count as done. Every edit recomputes that log's `setsByMuscle` (`saveCur()`), so Stats follows. The plan is never touched. `curList()`/`setList()`/`saveCur()` make the editor work on either a plan day or a log.
-- **Backup & restore:** a collapsible row inside Advanced settings (it was moved there at the user's request on 2026-12-01; before that it sat directly at the bottom of Edit plan). Export uses the Web Share sheet if available, otherwise downloads `lift-log-backup-YYYY-MM-DD.json`. Import asks for confirmation, then replaces all data. The user once asked for this to be "more discreet". The redesign then made it so faint they thought it was gone, so it's now a clear but quiet full-width row. Keep it findable.
+- **Settings** (requested 2026-12-02, replacing the Advanced settings section that sat at the bottom of Edit plan): `view = 'settings'`, opened by the profile button, with a "Back" link to the previous view (`prevView`); no dock tab is highlighted. Top to bottom: the profile card (large avatar, display name or "You", the Google email or "Saved on this phone", and in Drive mode the save state `#syncmsg`); **Display name** (text field, placeholder the Google name, max 40); **Colour** (four plate swatches, the chosen one ticked); **Appearance** (the theme picker); **Workouts** ("Edit a saved workout" row, then Backup & restore); **About** ("What's new" row); Sign out (Drive mode). The display name, colour and theme are the **profile**, in `S.profile` and synced with the account.
+- **Edit a saved workout** (requested 2026-12-01; the user's workout from before auxiliary muscles existed needed them added): "Edit a saved workout" (in Settings) opens `logsView()` (back link "Settings"), every saved workout newest first (day-of-month disc, date, the done exercises, real set total). Tapping one opens the same day editor as a plan day (`dayView()` with `editLog` set to the date key): heading is the weekday with "Saved workout, <date>" below, back link "Saved workouts", and each open exercise also has a Done toggle ("Done: counts in your stats" / "Not done: left out of your stats"); "Sets" replaces "Default sets"; exercises that weren't done are faded and say "not done". Added exercises count as done. Every edit recomputes that log's `setsByMuscle` (`saveCur()`), so Stats follows. The plan is never touched. `curList()`/`setList()`/`saveCur()` make the editor work on either a plan day or a log.
+- **Backup & restore:** a collapsible row in Settings, under Workouts (it was at the bottom of Edit plan, then briefly in an Advanced settings section, until Settings existed). Export uses the Web Share sheet if available, otherwise downloads `lift-log-backup-YYYY-MM-DD.json`. Import asks for confirmation, then replaces all data. The user once asked for this to be "more discreet". The redesign then made it so faint they thought it was gone, so it's now a clear but quiet full-width row. Keep it findable.
 
 **Stats** (requested 2026-11-30): this week means Monday to Sunday of the current week, and only saved logs count (an active or paused workout doesn't).
 - **Body map** at the top, all in one colour (chalk: `--ink`), brightness by sets relative to each muscle's goal: `statsState()` gives intensity `ceil(10 * sets / goal)` (1-10), and `glow(i)` mixes `--ink` into `--mus` from 14% to 90%. Fully lit = goal met. The line under it gives the week's sets and workouts.
@@ -114,7 +145,7 @@ S = {
 - **Heatmap:** this month's calendar (Monday first), each day shaded in four chalk steps by that day's sets (under 10, 10-19, 20-29, 30+), today outlined, future days faded. Tapping it reveals the year as one GitHub-style grid (`yearGrid()`): a column per week (Monday on top, M/W/F labels, a month label above the week holding each month's 1st), cut into two bands of consecutive weeks so it fits 390px. The user asked for it not to be split per month. Tapping again goes back. The user's words: "a heatmap that shows the days you've logged this month. When clicked, it reveals the year."
 - The user chose: brightness relative to the goal (not a fixed count), default goal 10 sets.
 
-**Theme:** a System / Light / Dark picker sits in Edit plan's Advanced settings, above Backup & restore (requested 2026-11-30; System is the default and follows the phone). The choice is stored per device in localStorage key `liftlog.theme`, outside `S` and backups. A small script in `index.html`'s head sets `data-theme="dark|light"` on `<html>` before the first paint; `applyTheme()` in `app.js` applies the same rule, follows OS changes while on System, and sets both `theme-color` metas to the background in use. In `styles.css`, light tokens are on `:root` and dark tokens on `:root[data-theme='dark']` (no `prefers-color-scheme` block any more). The status bar matches the backgrounds (#161a23 dark, #eceef3 light); the user specifically complained about "jarring blue" status bars in an earlier version, so keep them matched. The manifest's single splash colour is the dark one.
+**Theme:** a System / Light / Dark picker in Settings, under Appearance (requested 2026-11-30; System is the default and follows the phone). The choice is part of the profile (`S.profile.theme`), so it syncs with the account, and it's mirrored in localStorage key `liftlog.theme` so a small script in `index.html`'s head can set `data-theme="dark|light"` on `<html>` before the first paint. `setTheme()`/`applyTheme()` in `app.js` apply it, follow OS changes while on System, and set both `theme-color` metas to the background in use. A theme chosen on another device arrives through `onChange`. In `styles.css`, light tokens are on `:root` and dark tokens on `:root[data-theme='dark']`. The status bar matches the backgrounds (#161a23 dark, #eceef3 light); the user specifically complained about "jarring blue" status bars in an earlier version, so keep them matched. The manifest's single splash colour is the dark one.
 
 ## Design system ("plate rack")
 
@@ -188,11 +219,16 @@ python3 tests/test_flows.py              # begin/pause/resume/discard/save/delet
 python3 tests/test_stats.py              # this week's totals, goal rings, hold to edit a goal, heatmap and year,
                                          # goals in backups and in data saved before goals existed
 python3 tests/test_aux.py                # auxiliary muscles: editor chips, Today row and map, half sets in logs and Stats
-python3 tests/test_editlog.py            # Advanced settings, editing a saved workout (aux, sets, done, add/delete, stats recomputed)
+python3 tests/test_editlog.py            # Settings (order, profile name and colour), editing a saved workout (aux, sets, done, add/delete, stats recomputed)
+python3 tests/test_sync_core.py          # merge cases, conflicts, restamp, schema migrations, legacy conversion (pure logic)
+python3 tests/test_drive.py              # Drive sync end to end against tests/fake_google.py: sign-in, legacy migration,
+                                         # debounce, cached ids, multi-device merge, token renewal/Reconnect, 401/429/5xx,
+                                         # full Drive, offline, newer schema, cache wiped, new user, sign-out, hosts contacted
 python3 tests/test_updates.py            # "What's new": shown once per summary, not on a fresh install, reopen link
 python3 tests/screenshots.py             # dark+light phone screenshots of every screen + contact sheets
 ```
 
+- Tests never use the real client ID: `serve()` blanks it (local mode), and `test_drive.py` routes `config.js` (to a test client ID and short timings), the GIS script and `www.googleapis.com` to `tests/fake_google.py`, so it never touches the network. It runs against `app/` only.
 - Each test serves the folder itself on a free port and drives headless Chromium at 390x844. Plans are seeded relative to today's weekday, so the tests pass on any day.
 - **How "lit" is measured:** a shape counts as lit when its computed fill differs from the most common fill among non-silhouette paths.
 - `EXPECTED` in `test_muscle_counts.py` is the baseline that was checked by eye. Change it only on purpose, together with a mapping change you have looked at.
@@ -210,7 +246,7 @@ The app is hosted on GitHub Pages from the `main` branch (Settings → Pages →
 **Pages specifics:**
 - Pages sends `Cache-Control: max-age=600`, so `sw.js` installs with `cache: 'reload'` requests to skip the browser's HTTP cache. Without that, a phone that updated within 10 minutes of a deploy could store the old `app.js` under the new version and stay stuck until the next deploy (this was reproduced, then fixed).
 - All paths in `app/` must stay relative (`styles.css`, not `/styles.css`), because the site lives under `/Liftlogs/app/`.
-- Every Pages site under `thatcanadiankid.github.io` shares one origin, so they share localStorage. Lift Log only uses `liftlog.v1`.
+- Every Pages site under `thatcanadiankid.github.io` shares one origin, so they share localStorage. Lift Log only uses `liftlog.*` keys.
 
 **History of hosting:** before this repo, the app was self-hosted with Caddy as a single inlined `index.html` (like today's `dist/lift-log-standalone.html`), with service-worker versions up to `liftlog-v12`. This repo's first version is `liftlog-v13`. Moving to GitHub Pages changed the origin, so data didn't carry over by itself (export a backup from the old address, import it on Pages).
 
@@ -239,7 +275,9 @@ This is an earlier variant of the same app, published as a claude.ai artifact. I
 15. **Swap days by dragging:** dropping a workout on another workout day swaps them.
 16. **Abductors** added as a 19th muscle (Legs), mapped to the upper outer thigh strip split out of `quads`.
 17. **"What's new" sheet and the `dev` branch:** `app/updates.js` holds update summaries; the app shows the newest once after updating. Development moved to the `dev` branch.
-18. **Advanced settings and saved-workout editing:** theme and backup moved into an Advanced settings section on Edit plan, which also lets you edit a saved workout with the same editor as a plan day.
+18. **Advanced settings and saved-workout editing:** theme and backup moved into an Advanced settings section on Edit plan, which also let you edit a saved workout with the same editor as a plan day.
+19. **Google Drive storage:** sign in with Google; data lives in the user's Drive appDataFolder as JSON files with schemaVersion, merged per key across devices, with a disposable local cache, sign-out, and a one-time move of data saved on the phone. Local-only mode remains when no client ID is set.
+20. **Settings and the profile:** a Settings page (from a profile button, top right) replaced Advanced settings; display name, colour and theme form a profile synced with the account; the workout in progress stays on the phone; the sign-in screen became minimal, and all wording talks about the account, not Drive.
 
 ## Ideas the user may ask for next (not built)
 
@@ -247,5 +285,4 @@ This is an earlier variant of the same app, published as a claude.ai artifact. I
 - **Per-set logging:** weight and reps per set, which would need a data-model migration.
 - Exercise history and personal records.
 - Rest timer.
-- Editing a saved workout after the fact.
 - Exercise library or autocomplete.

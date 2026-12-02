@@ -1181,6 +1181,256 @@ label {
   stroke-linecap: round;
   stroke-linejoin: round;
 }
+/* Profile button (top right, opens Settings), its status dot, and the chip for sync problems */
+body.hasme main {
+  padding-top: 64px;
+}
+.me {
+  /* top of the page, not the screen: it scrolls away with the heading instead of covering content */
+  position: absolute;
+  top: calc(env(safe-area-inset-top, 0px) + 14px);
+  right: max(16px, calc((100vw - 520px) / 2 + 16px));
+  z-index: 6;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+}
+.av {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--g);
+  color: var(--on);
+  font:
+    800 17px 'Archivo',
+    system-ui,
+    sans-serif;
+  font-stretch: 125%;
+  box-shadow:
+    inset 0 0 0 3px color-mix(in srgb, var(--on) 22%, transparent),
+    0 0 0 3px var(--bg);
+}
+.av svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+}
+.av.lg {
+  width: 64px;
+  height: 64px;
+  font-size: 28px;
+  flex: none;
+}
+.av.lg svg {
+  width: 34px;
+  height: 34px;
+}
+.me i {
+  position: absolute;
+  right: -1px;
+  bottom: -1px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 2.5px solid var(--bg);
+  background: var(--mut);
+}
+.me.synced i {
+  background: var(--c3);
+}
+.me.syncing i {
+  background: var(--c1);
+  animation: blink 1s ease-in-out infinite;
+}
+.me.error i {
+  background: var(--c0);
+}
+.me.reconnect i {
+  background: var(--c2);
+}
+@keyframes blink {
+  50% {
+    opacity: 0.25;
+  }
+}
+.sync {
+  position: absolute;
+  top: calc(env(safe-area-inset-top, 0px) + 18px);
+  right: calc(max(16px, calc((100vw - 520px) / 2 + 16px)) + 50px);
+  z-index: 6;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 99px;
+  background: var(--s1);
+  color: var(--mut);
+  font:
+    600 12.5px 'Archivo',
+    system-ui,
+    sans-serif;
+}
+.sync i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--mut);
+}
+.sync.error {
+  color: var(--c0);
+  border-color: color-mix(in srgb, var(--c0) 45%, var(--line));
+}
+.sync.error i {
+  background: var(--c0);
+}
+.sync.reconnect {
+  background: var(--cta);
+  color: var(--on-cta);
+  border-color: transparent;
+}
+.sync.reconnect i {
+  background: var(--c2);
+}
+.me[hidden],
+.sync[hidden] {
+  display: none;
+}
+/* Settings: the profile card, colour swatches and Sign out */
+.prof {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 16px;
+  border: 1.5px solid var(--line);
+  border-radius: 24px;
+  background: var(--s1);
+}
+.prof > span:last-child {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.prof b {
+  font-size: 20px;
+  font-weight: 800;
+  font-stretch: 125%;
+  overflow-wrap: anywhere;
+}
+.prof small {
+  font-size: 13.5px;
+  overflow-wrap: anywhere;
+}
+.sws {
+  display: flex;
+  gap: 12px;
+}
+.swc {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--g);
+  color: var(--on);
+  display: grid;
+  place-items: center;
+  box-shadow: 0 0 0 3px var(--bg);
+}
+.swc.on {
+  box-shadow:
+    0 0 0 3px var(--bg),
+    0 0 0 5.5px var(--g);
+}
+.swc svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 3.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.btn.so {
+  display: block;
+  width: 100%;
+  margin-top: 26px;
+  padding: 15px;
+  border-radius: 18px;
+  font-size: 15px;
+}
+body.gated nav,
+body.gated .sync,
+body.gated .me,
+body.gated::after {
+  display: none;
+}
+body.gated main {
+  padding-top: 22px;
+}
+.gate {
+  min-height: calc(100vh - 80px);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  text-align: center;
+  gap: 4px;
+}
+.gbar {
+  width: 190px;
+  height: auto;
+  margin: 0 auto 12px;
+}
+.gate h1 {
+  margin: 0 0 8px;
+}
+.gate .sub {
+  max-width: 34ch;
+  margin: 0 auto 20px;
+}
+.gate .ban {
+  text-align: left;
+  margin: 0 0 18px;
+}
+.gbtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  width: 100%;
+  height: 56px;
+  border: 1px solid var(--line);
+  border-radius: 99px;
+  background: var(--s1);
+  color: var(--ink);
+  font:
+    650 17px 'Archivo',
+    system-ui,
+    sans-serif;
+}
+.gbtn svg {
+  width: 22px;
+  height: 22px;
+}
+.gbtn:disabled {
+  opacity: 0.6;
+}
+.gerr {
+  margin: 14px 0 0;
+  color: var(--c0);
+  font-weight: 600;
+  font-size: 14px;
+}
 /* "What's new" sheet and the link to reopen it at the bottom of Edit plan */
 .wn ul {
   display: grid;
@@ -1545,12 +1795,10 @@ label small {
   background: var(--cta);
   color: var(--on-cta);
 }
-.bk,
-.adv {
+.bk {
   margin: 22px 0 0;
 }
-.bk > summary,
-.adv > summary {
+.bk > summary {
   display: flex;
   align-items: center;
   gap: 12px;
@@ -1563,12 +1811,10 @@ label small {
   font-weight: 600;
   font-size: 15px;
 }
-.bk > summary::-webkit-details-marker,
-.adv > summary::-webkit-details-marker {
+.bk > summary::-webkit-details-marker {
   display: none;
 }
-.bk > summary > svg,
-.adv > summary > svg {
+.bk > summary > svg {
   width: 20px;
   height: 20px;
   fill: none;
@@ -1579,32 +1825,19 @@ label small {
   flex: none;
   color: var(--mut);
 }
-.bk > summary span,
-.adv > summary span {
+.bk > summary span {
   flex: 1;
 }
-.bk > summary .cv,
-.adv > summary .cv {
+.bk > summary .cv {
   transition: transform 0.2s;
 }
-.bk[open] > summary .cv,
-.adv[open] > summary .cv {
+.bk[open] > summary .cv {
   transform: rotate(180deg);
 }
-.bk[open] > summary,
-.adv[open] > summary {
+.bk[open] > summary {
   border-color: var(--mut);
 }
-/* Advanced settings: the theme picker, saved-workout editing and backup, stacked */
-.advb {
-  display: grid;
-  gap: 10px;
-  padding-top: 10px;
-}
-.advb > .thm,
-.advb > .bk {
-  margin: 0;
-}
+/* Settings rows (Edit a saved workout, What's new) */
 .lgb {
   display: flex;
   align-items: center;

@@ -6,6 +6,23 @@
  */
 const UPDATES = [
   {
+    id: 2,
+    items: [
+      [
+        'Sign in with Google',
+        'Lift Log now uses your Google account. Your plan, workouts, goals and profile are saved to it.'
+      ],
+      [
+        'Use it on more than one phone',
+        'Sign in with the same account on another phone and everything is there. Changes made offline or on two phones are combined.'
+      ],
+      [
+        'Settings',
+        'Tap the round button with your initial, top right, for Settings: your profile, a display name and colour, theme, saved workouts, backup and sign out.'
+      ]
+    ]
+  },
+  {
     id: 1,
     items: [
       [
