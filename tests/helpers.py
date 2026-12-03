@@ -16,8 +16,9 @@ def local_only(text):
 
 
 @contextlib.contextmanager
-def serve(root=APP):
-    """Serve `root` on a free localhost port; yields the base URL. config.js is served with the client ID blanked:
+def serve(root=APP, host='127.0.0.1'):
+    """Serve `root` on a free port on `host` (127.0.0.2 runs the service worker; the app skips it on 127.0.0.1);
+    yields the base URL. config.js is served with the client ID blanked:
     tests run the app local-only unless they route config.js themselves (test_drive.py, via fake_google.py)."""
     class Quiet(http.server.SimpleHTTPRequestHandler):
         def log_message(self, *a): pass
@@ -29,11 +30,11 @@ def serve(root=APP):
             else:
                 super().do_GET()
     with socket.socket() as s:
-        s.bind(('127.0.0.1', 0)); port = s.getsockname()[1]
-    httpd = http.server.ThreadingHTTPServer(('127.0.0.1', port), functools.partial(Quiet, directory=root))
+        s.bind((host, 0)); port = s.getsockname()[1]
+    httpd = http.server.ThreadingHTTPServer((host, port), functools.partial(Quiet, directory=root))
     threading.Thread(target=httpd.serve_forever, daemon=True).start()
     try:
-        yield 'http://127.0.0.1:%d/' % port
+        yield 'http://%s:%d/' % (host, port)
     finally:
         httpd.shutdown()
 

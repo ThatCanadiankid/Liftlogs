@@ -6,6 +6,15 @@
  */
 const UPDATES = [
   {
+    id: 5,
+    items: [
+      [
+        'Updates arrive by themselves',
+        'The app now checks for a new version each time you open it and switches to it, so no more opening it twice.'
+      ]
+    ]
+  },
+  {
     id: 4,
     items: [
       [

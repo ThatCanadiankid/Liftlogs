@@ -230,6 +230,7 @@ python3 tests/test_drive.py              # Drive sync end to end against tests/f
                                          # debounce, cached ids, multi-device merge, token renewal/Reconnect, 401/429/5xx,
                                          # full Drive, offline, newer schema, cache wiped, new user, sign-out, hosts contacted
 python3 tests/test_updates.py            # "What's new": shown once per summary, not on a fresh install, reopen link
+python3 tests/test_update.py             # service worker updates: found on return to the app, reload now or when backgrounded
 python3 tests/screenshots.py             # dark+light phone screenshots of every screen + contact sheets
 ```
 
@@ -245,8 +246,10 @@ The app is hosted on GitHub Pages from the `main` branch (Settings → Pages →
 1. Run `python3 tests/run_all.py` (all must pass) and `python3 tests/screenshots.py` (look at the images).
 2. Run `python3 tools/release.py`. It bumps `VERSION` in `app/sw.js` (for example `liftlog-v13` to `liftlog-v14`), then writes `dist/lift-log-app.zip` (the contents of `app/`) and `dist/lift-log-standalone.html` (everything inlined into one file). Commit the bumped `sw.js` with the change. `--no-bump` builds `dist/` only.
 3. The user opens a pull request from `dev` into `main` and merges it when they're happy with it; that's the release. Pages publishes it within about a minute ("pages build and deployment" on the Actions tab).
-4. The user then opens the app on the phone twice: the first open installs the new service worker, the second loads it. A new icon may need the app to be removed and reinstalled. Data is never affected, as long as the origin and path stay the same.
+4. Installed phones pick it up by themselves (see "Updates on the phone" below); there's no need to open the app twice any more. A new icon may need the app to be removed and reinstalled. Data is never affected, as long as the origin and path stay the same.
 5. If you add a file to `app/`, add it to `FILES` in `sw.js`. If any listed file is missing, the service worker install fails and phones silently keep the old version.
+
+**Updates on the phone** (requested 2026-12-03: installed phones "often won't catch" an update): an installed PWA is usually resumed from the background, not loaded, and the browser only checks `sw.js` on a page load; even then the new worker only served the *next* open. `keepUpdated()` (end of `app.js`) registers `sw.js` with `updateViaCache: 'none'`, calls `reg.update()` on every return to the app (`visibilitychange`) and on `online`, and when the new worker takes over (`controllerchange`; `sw.js` skips waiting and claims) reloads the page once: at once if nothing is in progress (no dialog or sheet `.ov`, no drag, no focused input), otherwise as soon as the app goes to the background. It never reloads on the very first install. Checking GitHub itself was considered and rejected: `sw.js` on the site already *is* what's on `main` once Pages has published (the repo can be a minute ahead of the site), and the app may only contact its own origin and Google (ground rule 3a). `tests/test_update.py` serves a copy of `app/` on 127.0.0.2 so the worker runs, publishes fake releases into it and checks all of this.
 
 **Pages specifics:**
 - Pages sends `Cache-Control: max-age=600`, so `sw.js` installs with `cache: 'reload'` requests to skip the browser's HTTP cache. Without that, a phone that updated within 10 minutes of a deploy could store the old `app.js` under the new version and stay stuck until the next deploy (this was reproduced, then fixed).
@@ -285,6 +288,7 @@ This is an earlier variant of the same app, published as a claude.ai artifact. I
 20. **Settings and the profile:** a Settings page (from a profile button, top right) replaced Advanced settings; display name, colour and theme form a profile synced with the account; the workout in progress stays on the phone; the sign-in screen became minimal, and all wording talks about the account, not Drive.
 
 21. **Female body map:** `female.js` reshapes the library's figure into a female one; the profile's `body` picks it, asked once after first sign-in and switchable in Settings. (A fully hand-drawn map tried just before was undone.)
+22. **Updates without opening twice:** the app checks for a new version whenever it comes back to the screen and reloads into it (`keepUpdated()`).
 
 ## Ideas the user may ask for next (not built)
 
