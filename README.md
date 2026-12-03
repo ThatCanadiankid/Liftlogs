@@ -61,7 +61,7 @@ The bottom dock has three tabs: **Edit** (left), **Today** (centre) and **Stats*
 Tap the round profile button at the top right of any screen (your initial, in your colour).
 
 - **Profile:** your name and Google account. Change your **display name** and **colour** here; they follow you to every phone you sign in on.
-- **Appearance:** **System** follows your phone's light or dark setting; **Light** and **Dark** stick to one. **Body map** picks a male or female body for the muscle map (you're asked once after you first sign in). Both are saved with your account.
+- **Appearance:** **System** follows your phone's light or dark setting; **Light** and **Dark** stick to one. Saved with your account.
 - **Edit a saved workout:** pick a past day to fix what was logged, with the same editor as a plan day. Change muscles (including adding auxiliary muscles to workouts saved before they existed), sets, whether each exercise was done, or add and remove them. Stats update to match.
 - **Backup & restore** (see [Where your data lives](#where-your-data-lives)).
 - **What's new** shows the latest update summary again.
@@ -153,7 +153,7 @@ app/                      Everything the website serves (published as-is)
   updates.js              The "What's new" summaries
   sw.js                   Service worker: offline cache, VERSION and the FILES list
   manifest.webmanifest    Install name, icons and colours
-  bodymap.js              The body map: our own drawing, front and back, male and female
+  vendor/                 @emmorts/body-muscles (the body map library, minified; never edit)
   fonts/                  Archivo variable font
   icon-*.png, apple-touch-icon.png
 tests/                    Playwright tests and the screenshot tool
@@ -240,5 +240,5 @@ Open this folder in Claude Code. It reads [`CLAUDE.md`](CLAUDE.md) automatically
 ## Credits and licence
 
 - App: MIT licence, see [`LICENSE`](LICENSE).
-- Body map: Lift Log's own drawing (`app/bodymap.js`).
+- Body map: [@emmorts/body-muscles](https://emmorts.github.io/body-muscles/) 2.1.1, Apache-2.0, see `app/vendor/`.
 - Font: [Archivo](https://fonts.google.com/specimen/Archivo), SIL Open Font License, see `app/fonts/OFL.txt`.

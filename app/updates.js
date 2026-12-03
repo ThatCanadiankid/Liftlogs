@@ -6,19 +6,6 @@
  */
 const UPDATES = [
   {
-    id: 4,
-    items: [
-      [
-        'A new muscle map',
-        'The body map has been redrawn from scratch: rounded muscles with clear outlines, front and back.'
-      ],
-      [
-        'Male or female body',
-        'Choose which body the map shows. You’re asked once after signing in, and can change it in Settings, under Appearance.'
-      ]
-    ]
-  },
-  {
     id: 3,
     items: [
       [

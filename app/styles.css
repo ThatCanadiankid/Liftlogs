@@ -16,8 +16,6 @@
   --body: #dfe3ec;
   --mus: #cdd3e0;
   --glow: rgba(20, 25, 37, 0.3);
-  --bm-ln: #4a5468; /* body map: outlines and the gaps between muscles */
-  --hair: #9aa3b5;
   --c0: #dd3342;
   --c1: #2c5fee;
   --c2: #d89200;
@@ -43,8 +41,6 @@
   --body: #262d3d;
   --mus: #343d53;
   --glow: rgba(255, 255, 255, 0.34);
-  --bm-ln: #0d1118;
-  --hair: #11151d;
   --c0: #f2575d;
   --c1: #5b8dff;
   --c2: #f5b83d;
@@ -149,42 +145,29 @@ small {
 }
 .bm {
   position: relative;
-  padding: 0 0 4px;
+  --bm-padding: 0 0 28px;
+  --bm-max-height: 330px;
+  --bm-svg-shadow: none;
+  --bm-region-stroke: var(--s1);
+  --bm-region-stroke-width: 0.3;
+  --bm-region-inactive-opacity: 1;
+  --bm-region-stroke-selected: var(--s1);
+  --bm-region-stroke-width-selected: 0.2;
+  --bm-region-active-shadow: drop-shadow(0 0 0.2px var(--glow));
+  --bm-background-fill: var(--body);
+  --bm-background-opacity: 0.7;
+  --bm-view-label-bg: transparent;
+  --bm-view-label-color: var(--mut);
+  --bm-view-label-font-size: 13px;
+  --bm-view-label-padding: 0;
 }
-/* The body map (bodymap.js): a dark underlay fills the gaps between shapes, then each muscle sits on top with a
-   thick outline. Lit muscles get their colour as an inline fill. */
-.bm svg {
-  display: block;
-  width: 100%;
-  height: auto;
-  max-height: 340px;
-}
-.bm .bo {
-  fill: var(--bm-ln);
-  stroke: var(--bm-ln);
-  stroke-width: 9;
-  stroke-linejoin: round;
-}
-.bm .ms,
-.bm .st {
-  fill: var(--mus);
-  stroke: var(--bm-ln);
-  stroke-width: 2.4;
-  stroke-linejoin: round;
-  transition: fill 0.25s;
-}
-.bm .st {
-  fill: var(--body);
-}
-.bm .st.hair {
-  fill: var(--hair);
-}
-.bm .lb {
-  fill: var(--mut);
-  font:
-    600 19px 'Archivo',
-    system-ui,
-    sans-serif;
+.bm div[style*='uppercase'] {
+  font-family: 'Archivo', system-ui, sans-serif !important;
+  font-weight: 600;
+  text-transform: none !important;
+  letter-spacing: 0 !important;
+  backdrop-filter: none !important;
+  bottom: 0 !important;
 }
 
 .pr {
@@ -1494,37 +1477,6 @@ body.gated main {
     sans-serif;
   text-decoration: underline;
   text-underline-offset: 3px;
-}
-/* body-type question after first sign-in, and the Body map row in Settings */
-.thm + .thm {
-  margin-top: 10px;
-}
-.bq {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 12px;
-  margin-top: 16px;
-}
-.bqt {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 8px;
-  padding: 14px 10px 12px;
-  border: 1.5px solid var(--line);
-  border-radius: 22px;
-  background: var(--s2);
-  color: var(--ink);
-  font:
-    650 16px 'Archivo',
-    system-ui,
-    sans-serif;
-}
-.bqt .bm {
-  width: 100%;
-}
-.bqt .bm svg {
-  max-height: 210px;
 }
 .ov.low {
   align-items: flex-end;
