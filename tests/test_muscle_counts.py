@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tick each muscle on its own and count the lit body-map shapes. Guards the RG mapping and the split clones.
+"""Tick each muscle on its own: only that muscle lights, with the expected number of shapes (bodymap.js).
 
 If you change a mapping on purpose, render it, check it visually, then update EXPECTED here."""
 import os, sys
@@ -7,12 +7,10 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from playwright.sync_api import sync_playwright
 from helpers import APP, MUSCLES, PHONE, SHOTS, begin, ex, lit, plan_with, seed, serve
 
-# Number of lit paths (left + right sides, front and back views) per muscle, verified visually 2026-11-30.
-# Abductors (the upper outer thigh strip, split out of quads) was added from the user's screenshot on 2026-12-01.
-# Abs and Obliques were remapped from the user's annotated screenshots (Abs = the centre column, Obliques = the sides).
-EXPECTED = {'Chest': 4, 'Front Delt': 2, 'Lateral Delt': 2, 'Rear Delt': 4, 'Biceps': 2, 'Triceps': 8,
-            'Forearms': 6, 'Abs': 6, 'Obliques': 6, 'Traps': 4, 'Upper Back': 4, 'Lats': 4, 'Lower Back': 5,
-            'Glutes': 4, 'Quads': 6, 'Adductors': 2, 'Abductors': 2, 'Hamstrings': 4, 'Calves': 10}
+# Shapes per muscle in our own map (bodymap.js): both sides, front and back views. Checked by eye 2026-12-03.
+EXPECTED = {'Chest': 2, 'Front Delt': 2, 'Lateral Delt': 2, 'Rear Delt': 2, 'Biceps': 2, 'Triceps': 4,
+            'Forearms': 8, 'Abs': 8, 'Obliques': 8, 'Traps': 4, 'Upper Back': 2, 'Lats': 2, 'Lower Back': 2,
+            'Glutes': 4, 'Quads': 6, 'Adductors': 4, 'Abductors': 2, 'Hamstrings': 4, 'Calves': 12}
 
 
 def run(url, shots=False):
@@ -23,7 +21,7 @@ def run(url, shots=False):
         pg.goto(url + 'index.html'); pg.wait_for_selector('h1')
         seed(pg, plan_with([ex(i, m + ' ex', m, 3) for i, m in enumerate(MUSCLES, 1)])); begin(pg)
         for i, m in enumerate(MUSCLES, 1):
-            pg.click('.row:nth-child(%d) .chk' % i); n = lit(pg)['lit']
+            pg.click('.row:nth-child(%d) .chk' % i); r = lit(pg); n = r['lit'] if r['muscles'] == [m] else -1
             good = n == EXPECTED[m]; ok &= good
             print('  %-4s %-12s lit %2d (expected %2d)' % ('ok' if good else 'FAIL', m, n, EXPECTED[m]))
             if shots: pg.locator('#bm').screenshot(path='%s/muscle-%02d-%s.png' % (SHOTS, i, m.replace(' ', '_')))

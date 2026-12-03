@@ -57,15 +57,20 @@ def run(url):
         chk('the app shows the data; the profile button shows the saved dot and no problem chip', pg.locator('.row').count() == 1
             and 'synced' in pg.get_attribute('#me', 'class') and chip(pg) == '')
         chk('the avatar shows the Google name\'s initial', pg.inner_text('#me .av') == 'L')
-        chk('an existing user sees the "What\'s new" sheet after signing in', pg.locator('.sheet.wn').count() == 1)
+        chk('right after the first sign-in, the app asks which body the map should show (before What\'s new)',
+            pg.locator('.sheet.bodyq').count() == 1 and pg.locator('.sheet.bodyq .bqt').count() == 2 and pg.locator('.sheet.wn').count() == 0)
+        pg.click('.sheet.bodyq .bqt[data-b=female]'); pg.wait_for_timeout(200)
+        chk('choosing Female switches the map and saves it to the account', pg.locator('#bm svg.female').count() == 1
+            and settle(pg) and g.content('profile.json')['items'].get('body') == 'female')
+        chk('then an existing user sees the "What\'s new" sheet', pg.locator('.sheet.wn').count() == 1)
         pg.click('.sheet.wn .ok')
 
         # ---------- edits: debounced, file ids cached ----------
-        lists = len(g.calls('GET', 'spaces=appDataFolder'))
+        lists = len(g.calls('GET', 'spaces=appDataFolder')); patches = len(g.calls('PATCH'))
         pg.click('nav [data-v=edit]'); pg.click('[data-a=open][data-day="%d"]' % today.weekday()); pg.click('.ex >> nth=0')
         for v in ('5', '6', '7'): pg.fill('.ex.sel [data-f=sets]', v); pg.wait_for_timeout(30)
         chk('editing shows Syncing, then Synced', status(pg) == 'syncing' and settle(pg))
-        chk('three quick edits made one write', len(g.calls('PATCH', 'plan.json') or g.calls('PATCH', '/files/')) == 1
+        chk('three quick edits made one write', len(g.calls('PATCH')) - patches == 1
             and g.content('plan.json')['items'][str(today.weekday())][0]['sets'] == 7)
         chk('file ids are cached: no new lookups', len(g.calls('GET', 'spaces=appDataFolder')) == lists)
         pg.click('[data-a=back]'); pg.click('nav [data-v=home]')
@@ -84,7 +89,7 @@ def run(url):
         # ---------- the profile is saved with the account ----------
         open_settings(pg); pg.fill('[data-f=pname]', 'Big Lifter'); pg.click('[data-a=pcolor][data-c="3"]'); pg.click('.seg [data-t=light]')
         chk('name, colour and theme are saved to the account', settle(pg)
-            and g.content('profile.json')['items'] == {'name': 'Big Lifter', 'color': 3, 'theme': 'light'})
+            and g.content('profile.json')['items'] == {'name': 'Big Lifter', 'color': 3, 'theme': 'light', 'body': 'female'})
         g.edit('profile.json', lambda f: (f['items'].update({'theme': 'dark', 'color': 0}), f['stamps'].update({'theme': 9e12, 'color': 9e12})))
         pg.evaluate("LLStore.syncNow()"); settle(pg); pg.wait_for_timeout(200)
         chk('a theme and colour chosen on another phone arrive here', pg.evaluate("document.documentElement.dataset.theme") == 'dark'
@@ -166,6 +171,8 @@ def run(url):
         pg.evaluate("localStorage.removeItem('liftlog.cache')"); pg.reload(); pg.wait_for_selector('.gate')
         chk('with the cache wiped, sign-in is asked for again', pg.locator('.gbtn').count() == 1)
         pg.click('.gbtn'); settle(pg)
+        chk('signing in again on a wiped phone doesn\'t ask about the body map (it\'s in the account)',
+            pg.locator('.sheet.bodyq').count() == 0 and pg.locator('#bm svg.female, .restbox').count() >= 1)
         chk('signing in reloads everything from Drive', S(pg)['goals'].get('Calves') == 6 and '2026-01-05' in S(pg)['logs']
             and S(pg)['plan'][str(other)][0]['name'] == 'Shrug')
 
@@ -199,6 +206,7 @@ def run(url):
         chk('a brand-new user sees the same sign-in screen', pg.locator('.gbtn').count() == 1)
         pg.click('.gbtn'); settle(pg)
         chk('and starts with the sample plan, saved to their Drive', len(g3.content('plan.json')['items']['0']) == 4)
+        chk('a new user is asked about the body map too', pg.locator('.sheet.bodyq').count() == 1)
         ctx.close()
 
         # ---------- a file from a newer app version ----------

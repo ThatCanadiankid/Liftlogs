@@ -66,12 +66,11 @@ def begin(page):
     page.click('[data-a=begin]'); page.click('.dlg .btn:has-text("Begin")'); page.wait_for_selector('[data-a=fin]')
 
 
-# Lit = computed fill differs from the most common fill, ignoring the silhouette copies the library draws.
-LIT_JS = """()=>{const all=[...document.querySelectorAll('#bm svg path')].filter(p=>!(p.getAttribute('style')||'').includes('bm-background-fill'));
- const f=p=>getComputedStyle(p).fill,cnt={};all.forEach(p=>cnt[f(p)]=(cnt[f(p)]||0)+1);
- const base=Object.entries(cnt).sort((a,b)=>b[1]-a[1])[0][0],lit=all.filter(p=>f(p)!==base);
- return {lit:lit.length,total:all.length,xs:lit.map(p=>Math.round(p.getBBox().x*10)/10).sort((a,b)=>a-b),
-  clones:Object.fromEntries(['fd','kp','ts','ua','ma','ab'].map(c=>[c,document.querySelectorAll('#bm path.'+c).length]))}}"""
+# Lit = a muscle shape the app has coloured (bodymap.js marks it with class "on" and an inline fill).
+# xs: the left edge of each lit shape, to compare which shapes two muscles light.
+LIT_JS = """()=>{const all=[...document.querySelectorAll('#bm .ms')],lit=all.filter(p=>p.classList.contains('on'));
+ return {lit:lit.length,total:all.length,muscles:[...new Set(lit.map(p=>p.dataset.m))].sort(),
+  xs:lit.map(p=>Math.round(p.getBBox().x*10)/10).sort((a,b)=>a-b)}}"""
 
 
 def lit(page, wait=450):

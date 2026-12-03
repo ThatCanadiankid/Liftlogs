@@ -42,8 +42,8 @@ def run(url):
         chk('summary under the map', pg.inner_text('.stage .pr') == '%d sets in %d workout%s' % (10 + lats, len(logs) - 1, 's' if len(logs) > 2 else ''))
 
         # body map: chest and lats lit (4 shapes each), chest at its goal is brighter than lats
-        r = lit(pg); chk('body map lights Chest and Lats only (%d shapes)' % r['lit'], r['lit'] == 8)
-        fills = pg.evaluate("""()=>{const f=[...document.querySelectorAll('#bm svg path')].filter(p=>!(p.getAttribute('style')||'').includes('bm-background-fill')).map(p=>getComputedStyle(p).fill);
+        r = lit(pg); chk('body map lights Chest and Lats only (%s)' % r['muscles'], r['muscles'] == ['Chest', 'Lats'])
+        fills = pg.evaluate("""()=>{const f=[...document.querySelectorAll('#bm .ms')].map(p=>getComputedStyle(p).fill);
             const c={};f.forEach(x=>c[x]=(c[x]||0)+1);return Object.entries(c).sort((a,b)=>b[1]-a[1]).slice(1).map(e=>e[0])}""")
         chk('one colour family, two brightness levels (%s)' % fills, len(fills) == 2)
 

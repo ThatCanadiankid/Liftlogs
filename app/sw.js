@@ -1,6 +1,6 @@
 // Cache-first service worker. Bump VERSION on every release (tools/release.py does it) so installed
 // phones download the new files; the old cache is deleted when the new worker activates.
-const VERSION = 'liftlog-v26';
+const VERSION = 'liftlog-v27';
 const FILES = [
   './',
   './index.html',
@@ -11,7 +11,7 @@ const FILES = [
   './config.js',
   './drive.js',
   './store.js',
-  './vendor/body-muscles.umd.min.js',
+  './bodymap.js',
   './fonts/archivo-variable.woff2',
   './manifest.webmanifest',
   './icon-192.png',

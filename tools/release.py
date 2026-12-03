@@ -34,7 +34,7 @@ def standalone():
     css = read('styles.css').replace('url(fonts/archivo-variable.woff2)', 'url(data:font/woff2;base64,%s)' % font)
     h = re.sub(r'\s*<link rel="preload"[^>]*>', '', h)
     h = one(h, '<link rel="stylesheet" href="styles.css" />', '<style>\n' + css + '</style>')
-    # Inline every local script, in order (vendor library, sync core, config, Drive layer, updates, app).
+    # Inline every local script, in order (body map, sync core, config, Drive layer, store, updates, app).
     for src in re.findall(r'<script src="([^":]+)"></script>', h):
         text = read(src)
         if '</script' in text.lower(): sys.exit(src + ' contains </script and cannot be inlined')

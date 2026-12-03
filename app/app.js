@@ -1,9 +1,9 @@
 /*
- * Lift Log app script. Plain browser JS, no modules, no build step. Loaded after vendor/body-muscles.umd.min.js
- * (global `BodyMuscles`). Sections, top to bottom:
+ * Lift Log app script. Plain browser JS, no modules, no build step. Loaded after bodymap.js (LLBody), sync-core.js,
+ * config.js, drive.js, store.js and updates.js. Sections, top to bottom:
  *   1. Constants and muscle groups (DAYS, M, GN/GRP, helpers)
  *   2. State and persistence (S via LLStore in store.js, save, savePlan, toast, theme, sync status)
- *   3. Body map (RG mapping, SPLITS, regionState, bodyState, heat, mount, splitRegions, paintSplits)
+ *   3. Body map (bodymap.js draws it; todayColors, statsColors, mount)
  *   4. Today screen (rest day, rows, Push/Pull/Legs/Core legend, home, paint)
  *   5. Workout actions (begin, tog, finish, delSave, pause, ask dialog, discard)
  *   6. Backup and restore (BK markup, exportData, importData)
@@ -274,194 +274,46 @@ if (S && S.profile.theme && S.profile.theme !== theme) setTheme(S.profile.theme)
 osDark.addEventListener('change', applyTheme);
 
 /* ---------- 3. Body map ---------- */
-/* @emmorts/body-muscles. Each muscle maps to library regions (both sides unless central). Names starting
-   with @ are virtual regions made by SPLITS below. */
-const RG = {
-  Chest: ['chest-upper', 'chest-lower'],
-  'Front Delt': ['@fd'],
-  'Lateral Delt': ['shoulder-side'],
-  'Rear Delt': ['deltoid-rear', 'lats-upper'],
-  Biceps: ['biceps'],
-  Triceps: ['triceps-long', 'triceps-lateral', '@ts', 'elbow'],
-  Forearms: ['forearm', 'forearm-flexors', 'forearm-extensors'],
-  Abs: ['abs-lower', '@ua', '@ma'],
-  Obliques: ['abs-upper', 'serratus-anterior', 'obliques'],
-  Traps: ['traps-upper', 'shoulder-front'],
-  'Upper Back': ['traps-mid', 'traps-lower'],
-  Lats: ['lats-mid', 'lats-lower'],
-  'Lower Back': ['lower-back-erectors', 'lower-back-ql', 'spine'],
-  Glutes: ['gluteus-medius', 'gluteus-maximus'],
-  Quads: ['quads', 'adductors', '@kp'],
-  Adductors: ['hip-flexor'],
-  Abductors: ['@ab'], // the outer strip at the top of each thigh, split out of quads (user's screenshot, 2026-12-01)
-  Hamstrings: ['hamstrings-medial', 'hamstrings-lateral'],
-  Calves: ['calves-gastroc-medial', 'calves-gastroc-lateral', 'calves-soleus', 'tibialis-anterior', 'knee']
-};
-const CENTRAL = ['spine', 'nape'];
-/* Some library regions are one SVG path holding shapes that belong to different muscles. Each entry splits
-   the '<region>-left' and '-right' paths into `n` shapes: the shapes numbered in `take` move to a clone with
-   class `cls`, painted by paintSplits() as the virtual region '@<cls>'; the rest stay with the library. */
-const SPLITS = [
-  { region: 'shoulder-side', n: 2, take: [1], cls: 'fd' }, // inner cap = Front Delt; outer stays Lateral Delt
-  { region: 'knee', n: 3, take: [0], cls: 'kp' }, // kneecap = Quads; the side slivers stay knee (Calves)
-  { region: 'biceps', n: 3, take: [2], cls: 'ts' }, // thin outer sliver = Triceps; the rest stays Biceps
-  // The library's torso names are mixed up. serratus-anterior is the top pair of ab blocks (shape 0) plus three
-  // side pieces; obliques is the middle two rows of ab blocks (shapes 0, 1) plus one side piece. The ab blocks
-  // become Abs; the side pieces stay and count as Obliques, with abs-upper (really the big lower side piece).
-  { region: 'serratus-anterior', n: 4, take: [0], cls: 'ua' }, // top ab blocks = Abs
-  { region: 'obliques', n: 3, take: [0, 1], cls: 'ma' }, // middle ab blocks = Abs
-  { region: 'quads', n: 3, take: [1], cls: 'ab' } // upper outer thigh strip = Abductors; the rest stays Quads
-];
-let chart = null,
-  VR = {}, // paint value per split class, e.g. { fd: { i: 2, on: true } }, set by regionState()
-  tone = null; // colour function of the map on screen: heat (Today) or glow (Stats)
-/* Turn per-muscle set totals into the library's state. code(muscle, sets) gives each region's intensity;
-   when muscles share a region, the one with the most sets decides it. Also fills VR for the split clones. */
-/* rank(muscle, sets) picks the muscle that decides a shared region (default: most sets); sel(muscle) says whether
-   it gets the lit outline and glow (default: yes). */
-function regionState(t, code, rank = (m, s) => s, sel = () => true) {
-  const st = {},
-    reg = {};
-  VR = {};
-  for (const m in t) {
-    const s = t[m];
-    for (const b of RG[m] || []) {
-      for (const id of b[0] === '@' || CENTRAL.includes(b) ? [b] : [b + '-left', b + '-right']) {
-        const r = reg[id] || (reg[id] = { s: 0, m, top: -1 }),
-          k = rank(m, s);
-        r.s += s;
-        if (k > r.top) {
-          r.top = k;
-          r.m = m;
-        }
-      }
-    }
-  }
-  for (const id in reg) {
-    const i = code(reg[id].m, reg[id].s),
-      on = sel(reg[id].m);
-    if (id[0] === '@') VR[id.slice(1)] = { i, on };
-    else st[id] = { intensity: i, selected: on };
-  }
-  return st;
-}
+/* Our own map (bodymap.js, LLBody): every shape belongs to one muscle, so colouring is just a colour per muscle.
+   The figure is male or female from the profile (S.profile.body). */
+const bodyType = () => (S && S.profile.body === 'female' ? 'female' : 'male');
 /* Today. Main muscles of ticked exercises show in their group colour: light under 4 sets, strong from 4 (their
    own sets plus half of any sets where they're auxiliary). Muscles that are only auxiliary so far show a muted
-   shade of their group colour, with no lit outline. A muscle that's auxiliary in one exercise and main in
-   another shows as main, and goes back to muted if the main exercise is unticked.
-   The library only takes intensities 1-10, and 4 groups x 3 shades is 12, so each render hands out codes to the
-   shades actually on screen (PAL: [group, shade]) and heat() turns a code back into a colour. If more than 10 are
-   needed at once, muted shades fall back to the light shade of the same colour. */
-let PAL = [];
+   shade of their group colour. A muscle that's auxiliary in one exercise and main in another shows as main, and
+   goes back to muted if the main exercise is unticked. */
 const SHADE = {
   s: g => `var(--c${g})`,
   l: g => `color-mix(in srgb,var(--c${g}) 62%,var(--mus))`,
   a: g => `color-mix(in srgb,var(--c${g}) 32%,var(--mus))`
 };
-function bodyState() {
+function todayColors() {
   const main = {},
     aux = {},
-    t = {};
+    out = {};
   if (S.active)
     S.active.items.forEach(x => {
       if (!x.done) return;
       main[x.muscle] = (main[x.muscle] || 0) + x.sets;
       auxOf(x).forEach(m => (aux[m] = (aux[m] || 0) + x.sets * AUX));
     });
-  const isMain = m => m in main;
-  for (const m in main) t[m] = Math.max(1, main[m] + (aux[m] || 0));
-  for (const m in aux) if (!isMain(m)) t[m] = aux[m];
-  let shade = (m, s) => (isMain(m) ? (s >= 4 ? 's' : 'l') : 'a');
-  const used = new Set(Object.keys(t).map(m => gi(m) + shade(m, t[m])));
-  if (used.size > 10) {
-    const full = shade;
-    shade = (m, s) => (full(m, s) === 'a' ? 'l' : full(m, s));
-  }
-  PAL = [];
-  const code = (m, s) => {
-    const g = gi(m),
-      sh = shade(m, s);
-    let i = PAL.findIndex(p => p[0] === g && p[1] === sh);
-    if (i < 0) i = PAL.push([g, sh]) - 1;
-    return i + 1;
-  };
-  return regionState(t, code, (m, s) => (isMain(m) ? 1e6 : 0) + s, isMain);
+  for (const m in main) out[m] = SHADE[main[m] + (aux[m] || 0) >= 4 ? 's' : 'l'](gi(m));
+  for (const m in aux) if (!(m in main)) out[m] = SHADE.a(gi(m));
+  return out;
 }
-/* Stats: this week's sets in one colour, brighter as each muscle nears its goal (LV steps, full at the goal). */
-const LV = 10; // the library takes intensities 0-10
-const statsState = wk => regionState(wk, (m, s) => Math.max(1, Math.min(LV, Math.ceil((LV * s) / goal(m)))));
-const glow = i =>
-  i > 0 ? `color-mix(in srgb,var(--ink) ${Math.round(14 + (76 * i) / LV)}%,var(--mus))` : 'var(--mus)';
-const heat = i => (PAL[i - 1] ? SHADE[PAL[i - 1][1]](PAL[i - 1][0]) : 'var(--mus)');
+/* Stats: this week's sets in one colour (chalk), brighter as each muscle nears its goal; fully lit at the goal. */
+const LV = 10; // brightness steps
+const glow = i => `color-mix(in srgb,var(--ink) ${Math.round(14 + (76 * i) / LV)}%,var(--mus))`;
+function statsColors(wk) {
+  const out = {};
+  for (const m in wk)
+    if (wk[m] > 0) out[m] = glow(Math.max(1, Math.min(LV, Math.ceil((LV * wk[m]) / goal(m)))));
+  return out;
+}
 function mount() {
   const el = document.getElementById('bm');
-  if (!el || !window.BodyMuscles) return;
-  const st = view === 'stats';
-  tone = st ? glow : heat;
-  try {
-    const { BodyChart, ViewSide } = BodyMuscles;
-    chart = new BodyChart(el, {
-      view: ViewSide.BOTH,
-      bodyState: st ? statsState(weekSets()) : bodyState(),
-      interactive: false,
-      intensityColor: tone,
-      ariaLabel: st ? 'Muscle map, sets this week' : 'Muscle map, front and back',
-      showViewLabel: true,
-      labels: { viewLabel: v => (v === ViewSide.FRONT ? 'Front' : 'Back') }
-    });
-  } catch (x) {
-    chart = null;
-  }
-  if (chart)
-    try {
-      splitRegions();
-      paintSplits();
-    } catch (x) {}
-}
-function splitRegions() {
-  const el = document.getElementById('bm'),
-    D = BodyMuscles.MUSCLE_DEFS;
-  if (!el || !D) return;
-  // Every region is also drawn as a silhouette copy; only split the real one.
-  const paths = [...el.querySelectorAll('svg path')].filter(
-    p => !(p.getAttribute('style') || '').includes('bm-background-fill')
-  );
-  SPLITS.forEach(({ region, n, take, cls }) =>
-    ['left', 'right'].forEach(side => {
-      const def = D[region + '-' + side];
-      if (!def) return;
-      const full = def.path.trim(),
-        parts = full
-          .split(/(?=M\s)/)
-          .map(x => x.trim())
-          .filter(Boolean);
-      if (parts.length !== n) return;
-      const o = paths.find(p => (p.getAttribute('d') || '').trim() === full);
-      if (!o) return;
-      const c = o.cloneNode(false);
-      o.setAttribute('d', parts.filter((_, i) => !take.includes(i)).join(' '));
-      c.setAttribute('d', take.map(i => parts[i]).join(' '));
-      c.classList.add(cls);
-      o.after(c);
-    })
-  );
-}
-/* The library doesn't know about the clones, so copy the original's style and paint them here. */
-function paintSplits() {
-  SPLITS.forEach(({ cls }) => {
-    const v = VR[cls] || { i: 0, on: false };
-    document.querySelectorAll('#bm svg path.' + cls).forEach(c => {
-      const o = c.previousElementSibling;
-      if (!o) return;
-      c.style.cssText = o.style.cssText;
-      c.style.fill = tone(v.i);
-      if (v.i > 0 && v.on) {
-        c.style.stroke = 'var(--bm-region-stroke-selected)';
-        c.style.strokeWidth = 'var(--bm-region-stroke-width-selected)';
-        c.style.filter = 'var(--bm-region-active-shadow)';
-      } else c.style.filter = 'none';
-    });
-  });
+  if (!el) return;
+  el.innerHTML = LLBody.svg(bodyType());
+  LLBody.paint(el, view === 'stats' ? statsColors(weekSets()) : todayColors());
 }
 
 /* ---------- 4. Today screen ---------- */
@@ -555,11 +407,8 @@ function paint() {
   const A = S.active;
   if (!A) return;
   const d = A.items.filter(x => x.done);
-  if (chart)
-    try {
-      chart.update({ bodyState: bodyState() });
-      paintSplits();
-    } catch (x) {}
+  const el = document.getElementById('bm');
+  if (el) LLBody.paint(el, todayColors());
   lgPaint(A.items);
   const p = document.getElementById('prog');
   if (p) p.textContent = `${d.length} of ${A.items.length} done, ${d.reduce((a, x) => a + x.sets, 0)} sets`;
@@ -737,6 +586,40 @@ const THEMES = [
   ['light', 'Light'],
   ['dark', 'Dark']
 ];
+const bodyRow = () =>
+  `<div class="thm"><span><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="2.6"/><path d="M7 9.5h10M12 9.5v6M12 15.5l-3 6M12 15.5l3 6"/></svg>Body map</span><div class="seg" role="radiogroup" aria-label="Body map">${[
+    ['male', 'Male'],
+    ['female', 'Female']
+  ]
+    .map(
+      ([v, l]) =>
+        `<button role="radio" aria-checked="${bodyType() === v}" class="${bodyType() === v ? 'on' : ''}" data-a="pbody" data-b="${v}">${l}</button>`
+    )
+    .join('')}</div></div>`;
+/* Asked once, right after the first sign-in: which body the map shows. Saved in the profile (synced). */
+function bodyPrompt(then) {
+  const o = document.createElement('div');
+  o.className = 'ov low';
+  o.innerHTML = `<div class="sheet bodyq" role="dialog" aria-modal="true" aria-label="Body map"><div class="grab"></div><h2>Which body should the map show?</h2><p class="sub">You can change it any time in Settings.</p><div class="bq">${[
+    'male',
+    'female'
+  ]
+    .map(
+      b =>
+        `<button class="bqt" data-b="${b}"><span class="bm">${LLBody.svg(b, 'front')}</span><b>${b === 'male' ? 'Male' : 'Female'}</b></button>`
+    )
+    .join('')}</div></div>`;
+  o.addEventListener('click', ev => {
+    const t = ev.target.closest('.bqt');
+    if (!t) return;
+    S.profile.body = t.dataset.b;
+    save();
+    o.remove();
+    render();
+    then && then();
+  });
+  document.body.appendChild(o);
+}
 const themeRow = () =>
   `<div class="thm"><span><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 0 0 16z" fill="currentColor"/></svg>Theme</span><div class="seg" role="radiogroup" aria-label="Theme">${THEMES.map(([v, l]) => `<button role="radio" aria-checked="${theme === v}" class="${theme === v ? 'on' : ''}" data-a="theme" data-t="${v}">${l}</button>`).join('')}</div></div>`;
 const mix = l => {
@@ -764,6 +647,7 @@ function settingsView() {
       .join('')}</div>` +
     `<div class="sh"><h2>Appearance</h2></div>` +
     themeRow() +
+    bodyRow() +
     `<div class="sh"><h2>Workouts</h2></div>` +
     row(
       'logs',
@@ -1021,10 +905,6 @@ function goalDialog(m) {
 /* ---------- 8. Render and event handlers ---------- */
 function render() {
   document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.v === view));
-  if (chart) {
-    chart.destroy();
-    chart = null;
-  }
   app.innerHTML =
     view === 'home'
       ? home()
@@ -1084,6 +964,10 @@ document.addEventListener('click', ev => {
     editDay = editLog = cur = null;
     render();
     scrollTo(0, 0);
+  } else if (a === 'pbody') {
+    S.profile.body = t.dataset.b;
+    save();
+    render();
   } else if (a === 'pcolor') {
     S.profile.color = +t.dataset.c;
     save();
@@ -1463,10 +1347,6 @@ async function signIn(b) {
 }
 async function signOut() {
   await LLStore.signOut();
-  if (chart) {
-    chart.destroy();
-    chart = null;
-  }
   S = null;
   view = 'home';
   editDay = editLog = cur = null;
@@ -1477,13 +1357,18 @@ function startup() {
   view = 'home';
   if (S.active && S.active.date !== key(new Date())) finish(true);
   render();
-  try {
-    const u = typeof UPDATES !== 'undefined' && UPDATES[0];
-    if (u && localStorage.getItem(SEEN) !== String(u.id)) {
-      if (firstRun) localStorage.setItem(SEEN, String(u.id));
-      else whatsNew();
-    }
-  } catch (x) {}
+  const news = () => {
+    try {
+      const u = typeof UPDATES !== 'undefined' && UPDATES[0];
+      if (u && localStorage.getItem(SEEN) !== String(u.id)) {
+        if (firstRun) localStorage.setItem(SEEN, String(u.id));
+        else whatsNew();
+      }
+    } catch (x) {}
+  };
+  // Signed in and no body chosen yet (on any device): ask once, then carry on to What's new.
+  if (LLStore.mode === 'drive' && !S.profile.body) bodyPrompt(news);
+  else news();
 }
 if (S) startup();
 else gate();
