@@ -1558,5 +1558,40 @@ try {
     location.protocol.startsWith('http') &&
     !/^(localhost|127\.0\.0\.1)$/.test(location.hostname)
   )
-    navigator.serviceWorker.register('sw.js');
+    keepUpdated();
 } catch (x) {}
+/* Updates. An installed app is usually resumed from the background rather than opened fresh, and the browser only
+   looks for a new sw.js when a page is loaded, so phones could run an old version for days. So: check on launch and
+   every time the app comes back to the screen (reg.update() fetches sw.js from the site, i.e. what's on main). When
+   a new version has installed and taken over (sw.js skips waiting), reload once to run it: straight away if
+   nothing is in progress, otherwise as soon as the app is put in the background. Data is safe either way: it's
+   saved before any reload (S, the workout in progress and unsynced changes all live in localStorage). */
+function keepUpdated() {
+  const had = !!navigator.serviceWorker.controller; // false on the very first install: nothing old to replace
+  let ready = false,
+    done = false;
+  const busy = () =>
+    !!(
+      dr ||
+      document.querySelector('.ov') ||
+      (document.activeElement && document.activeElement.matches('input,textarea'))
+    );
+  const reload = () => {
+    if (done) return;
+    done = true;
+    location.reload();
+  };
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!had) return;
+    ready = true;
+    if (!busy() && document.visibilityState === 'visible') reload();
+  });
+  navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(reg => {
+    const check = () => reg.update().catch(() => {});
+    document.addEventListener('visibilitychange', () => {
+      if (ready && (document.visibilityState === 'hidden' || !busy())) reload();
+      else if (document.visibilityState === 'visible') check();
+    });
+    addEventListener('online', check);
+  });
+}
