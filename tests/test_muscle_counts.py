@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Tick each muscle on its own and count the lit body-map shapes. Guards the RG mapping and the split clones.
+"""Tick each muscle on its own and count the lit body-map shapes, on the male and the female figure. Guards the RG
+mapping and the split clones (female.js only moves points, so both figures light the same shapes).
 
 If you change a mapping on purpose, render it, check it visually, then update EXPECTED here."""
 import os, sys
@@ -21,13 +22,16 @@ def run(url, shots=False):
         b = p.chromium.launch(); pg = b.new_context(**PHONE, color_scheme='dark').new_page()
         pg.on('pageerror', lambda e: errs.append(str(e)))
         pg.goto(url + 'index.html'); pg.wait_for_selector('h1')
-        seed(pg, plan_with([ex(i, m + ' ex', m, 3) for i, m in enumerate(MUSCLES, 1)])); begin(pg)
-        for i, m in enumerate(MUSCLES, 1):
-            pg.click('.row:nth-child(%d) .chk' % i); n = lit(pg)['lit']
-            good = n == EXPECTED[m]; ok &= good
-            print('  %-4s %-12s lit %2d (expected %2d)' % ('ok' if good else 'FAIL', m, n, EXPECTED[m]))
-            if shots: pg.locator('#bm').screenshot(path='%s/muscle-%02d-%s.png' % (SHOTS, i, m.replace(' ', '_')))
-            pg.click('.row:nth-child(%d) .chk' % i); pg.wait_for_timeout(200)
+        for body in ('male', 'female'):
+            seed(pg, plan_with([ex(i, m + ' ex', m, 3) for i, m in enumerate(MUSCLES, 1)]), profile={'body': body}); begin(pg)
+            good = pg.locator('#bm svg.female').count() == (body == 'female'); ok &= good
+            print('  %-4s the map shows the %s figure' % ('ok' if good else 'FAIL', body))
+            for i, m in enumerate(MUSCLES, 1):
+                pg.click('.row:nth-child(%d) .chk' % i); n = lit(pg)['lit']
+                good = n == EXPECTED[m]; ok &= good
+                print('  %-4s %-6s %-12s lit %2d (expected %2d)' % ('ok' if good else 'FAIL', body, m, n, EXPECTED[m]))
+                if shots: pg.locator('#bm').screenshot(path='%s/muscle-%s-%02d-%s.png' % (SHOTS, body, i, m.replace(' ', '_')))
+                pg.click('.row:nth-child(%d) .chk' % i); pg.wait_for_timeout(200)
         b.close()
     if errs: print('  page errors:', errs)
     return ok and not errs

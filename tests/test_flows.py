@@ -139,7 +139,7 @@ def run(url):
                                  "[...document.querySelectorAll('meta[name=theme-color]')].map(m=>m.content).join()]")
         pg.click('nav [data-v=edit]'); pg.wait_for_timeout(200)
         open_settings(pg)
-        chk('theme picker in Settings, System selected by default', pg.locator('.seg button.on').inner_text() == 'System' and th()[0] == 'dark')
+        chk('theme picker in Settings, System selected by default', pg.locator('[data-a=theme].on').inner_text() == 'System' and th()[0] == 'dark')
         pg.click('.seg [data-t=light]'); pg.wait_for_timeout(300)
         chk('Light overrides a dark phone, status bar included (%s)' % th(), th() == ['light', 'rgb(236, 238, 243)', '#eceef3,#eceef3'])
         pg.reload(); pg.wait_for_selector('h1')
@@ -149,7 +149,7 @@ def run(url):
         pg.emulate_media(color_scheme='light'); pg.wait_for_timeout(200)
         chk('System follows the phone when it changes', th()[0] == 'light')
         pg.click('.seg [data-t=dark]'); pg.wait_for_timeout(300)
-        chk('Dark overrides a light phone', th() == ['dark', 'rgb(22, 26, 35)', '#161a23,#161a23'] and pg.locator('.seg button.on').inner_text() == 'Dark')
+        chk('Dark overrides a light phone', th() == ['dark', 'rgb(22, 26, 35)', '#161a23,#161a23'] and pg.locator('[data-a=theme].on').inner_text() == 'Dark')
         b.close()
     if errs: print('  page errors:', errs)
     return all(res) and not errs

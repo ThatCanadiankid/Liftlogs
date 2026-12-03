@@ -56,9 +56,9 @@ def plan_with(today_items, others=None):
     return plan
 
 
-def seed(page, plan, logs=None, active=None):
+def seed(page, plan, logs=None, active=None, profile=None):
     page.evaluate("s=>localStorage.setItem('liftlog.v1',JSON.stringify(s))",
-                  {'pm': 1, 'logs': logs or {}, 'active': active, 'plan': plan})
+                  {'pm': 1, 'logs': logs or {}, 'active': active, 'plan': plan, 'profile': profile or {}})
     page.reload(); page.wait_for_selector('h1'); page.wait_for_timeout(300)
 
 
