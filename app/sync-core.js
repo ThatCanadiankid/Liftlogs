@@ -5,7 +5,7 @@
  *   plan.json    items: { "0".."6": [exercises] }      (Monday = 0)
  *   logs.json    items: { "YYYY-MM-DD": savedWorkout }
  *   goals.json   items: { muscle: weeklySetGoal }
- *   profile.json items: { name, color, theme }           (display name, avatar colour 0-3, theme)
+ *   profile.json items: { name, color, theme, body }     (display name, avatar colour 0-3, theme, 'male'|'female')
  * The workout in progress (S.active) is not synced: it stays on the phone (store.js) and is expendable.
  * Every file is { app: 'liftlog', schemaVersion, items, stamps }. stamps holds, per key, the time (ms) that key was
  * last changed on whichever device changed it; the merge uses it to break ties.
@@ -143,6 +143,7 @@ const LLSync = (() => {
         if (k === 'name' && typeof x === 'string') out[k] = x.slice(0, 40);
         if (k === 'color' && [0, 1, 2, 3].includes(x)) out[k] = x;
         if (k === 'theme' && THEMES.includes(x)) out[k] = x;
+        if (k === 'body' && (x === 'male' || x === 'female')) out[k] = x;
       }
     }
     return out;

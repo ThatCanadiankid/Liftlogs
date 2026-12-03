@@ -1,9 +1,9 @@
 /*
- * Lift Log app script. Plain browser JS, no modules, no build step. Loaded after vendor/body-muscles.umd.min.js
+ * Lift Log app script. Plain browser JS, no modules, no build step. Loaded after vendor/body-muscles.umd.min.js and female.js
  * (global `BodyMuscles`). Sections, top to bottom:
  *   1. Constants and muscle groups (DAYS, M, GN/GRP, helpers)
  *   2. State and persistence (S via LLStore in store.js, save, savePlan, toast, theme, sync status)
- *   3. Body map (RG mapping, SPLITS, regionState, bodyState, heat, mount, splitRegions, paintSplits)
+ *   3. Body map (RG mapping, SPLITS, regionState, bodyState, heat, mount, splitRegions, paintSplits, bodyType)
  *   4. Today screen (rest day, rows, Push/Pull/Legs/Core legend, home, paint)
  *   5. Workout actions (begin, tog, finish, delSave, pause, ask dialog, discard)
  *   6. Backup and restore (BK markup, exportData, importData)
@@ -416,7 +416,23 @@ function mount() {
     try {
       splitRegions();
       paintSplits();
+      if (bodyType() === 'female') LLFemale.reshape(el.querySelector('svg'));
     } catch (x) {}
+}
+/* The map's figure, from the profile (synced): the library's male figure, or female.js's reshaped version of it. */
+const bodyType = () => (S && S.profile.body === 'female' ? 'female' : 'male');
+/* A small front view of one body, for the question's tiles. */
+function figure(el, b) {
+  try {
+    new BodyMuscles.BodyChart(el, {
+      view: BodyMuscles.ViewSide.FRONT,
+      bodyState: {},
+      intensityColor: glow,
+      interactive: false,
+      ariaLabel: b === 'female' ? 'Female body' : 'Male body'
+    });
+    if (b === 'female') LLFemale.reshape(el.querySelector('svg'));
+  } catch (x) {}
 }
 function splitRegions() {
   const el = document.getElementById('bm'),
@@ -737,6 +753,41 @@ const THEMES = [
   ['light', 'Light'],
   ['dark', 'Dark']
 ];
+const bodyRow = () =>
+  `<div class="thm"><span><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="2.6"/><path d="M7 9.5h10M12 9.5v6M12 15.5l-3 6M12 15.5l3 6"/></svg>Body map</span><div class="seg" role="radiogroup" aria-label="Body map">${[
+    ['male', 'Male'],
+    ['female', 'Female']
+  ]
+    .map(
+      ([v, l]) =>
+        `<button role="radio" aria-checked="${bodyType() === v}" class="${bodyType() === v ? 'on' : ''}" data-a="pbody" data-b="${v}">${l}</button>`
+    )
+    .join('')}</div></div>`;
+/* Asked once, right after the first sign-in: which body the map shows. Saved in the profile (synced). */
+function bodyPrompt(then) {
+  const o = document.createElement('div');
+  o.className = 'ov low';
+  o.innerHTML = `<div class="sheet bodyq" role="dialog" aria-modal="true" aria-label="Body map"><div class="grab"></div><h2>Which body should the map show?</h2><p class="sub">You can change it any time in Settings.</p><div class="bq">${[
+    'male',
+    'female'
+  ]
+    .map(
+      b =>
+        `<button class="bqt" data-b="${b}"><span class="bm"></span><b>${b === 'male' ? 'Male' : 'Female'}</b></button>`
+    )
+    .join('')}</div></div>`;
+  o.querySelectorAll('.bqt').forEach(t => figure(t.querySelector('.bm'), t.dataset.b));
+  o.addEventListener('click', ev => {
+    const t = ev.target.closest('.bqt');
+    if (!t) return;
+    S.profile.body = t.dataset.b;
+    save();
+    o.remove();
+    render();
+    then && then();
+  });
+  document.body.appendChild(o);
+}
 const themeRow = () =>
   `<div class="thm"><span><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 0 0 16z" fill="currentColor"/></svg>Theme</span><div class="seg" role="radiogroup" aria-label="Theme">${THEMES.map(([v, l]) => `<button role="radio" aria-checked="${theme === v}" class="${theme === v ? 'on' : ''}" data-a="theme" data-t="${v}">${l}</button>`).join('')}</div></div>`;
 const mix = l => {
@@ -764,6 +815,7 @@ function settingsView() {
       .join('')}</div>` +
     `<div class="sh"><h2>Appearance</h2></div>` +
     themeRow() +
+    bodyRow() +
     `<div class="sh"><h2>Workouts</h2></div>` +
     row(
       'logs',
@@ -1084,6 +1136,10 @@ document.addEventListener('click', ev => {
     editDay = editLog = cur = null;
     render();
     scrollTo(0, 0);
+  } else if (a === 'pbody') {
+    S.profile.body = t.dataset.b;
+    save();
+    render();
   } else if (a === 'pcolor') {
     S.profile.color = +t.dataset.c;
     save();
@@ -1477,13 +1533,18 @@ function startup() {
   view = 'home';
   if (S.active && S.active.date !== key(new Date())) finish(true);
   render();
-  try {
-    const u = typeof UPDATES !== 'undefined' && UPDATES[0];
-    if (u && localStorage.getItem(SEEN) !== String(u.id)) {
-      if (firstRun) localStorage.setItem(SEEN, String(u.id));
-      else whatsNew();
-    }
-  } catch (x) {}
+  const news = () => {
+    try {
+      const u = typeof UPDATES !== 'undefined' && UPDATES[0];
+      if (u && localStorage.getItem(SEEN) !== String(u.id)) {
+        if (firstRun) localStorage.setItem(SEEN, String(u.id));
+        else whatsNew();
+      }
+    } catch (x) {}
+  };
+  // Signed in and no body chosen yet (on any device): ask once, then carry on to What's new.
+  if (LLStore.mode === 'drive' && !S.profile.body) bodyPrompt(news);
+  else news();
 }
 if (S) startup();
 else gate();

@@ -30,7 +30,7 @@ def run(url):
         chk('a profile button sits at the top right of every screen', pg.is_visible('#me'))
         open_settings(pg)
         order = pg.evaluate("[...document.querySelectorAll('#app .prof, #app .thm, #app [data-a=logs], #app details.bk, #app [data-a=wn]')].map(x=>x.className.split(' ')[0]||x.dataset.a).join()")
-        chk('Settings: profile, theme, saved workouts, backup, What\'s new, in that order (%s)' % order, order == 'prof,thm,lgb,bk,lgb')
+        chk('Settings: profile, theme, body map, saved workouts, backup, What\'s new, in that order (%s)' % order, order == 'prof,thm,thm,lgb,bk,lgb')
         chk('local only: the profile says it\'s on this phone, and there\'s no Sign out', 'Saved on this phone' in pg.inner_text('.prof')
             and pg.locator('[data-a=signout]').count() == 0 and not pg.is_visible('#me'))
         pg.fill('[data-f=pname]', 'Bo'); pg.click('[data-a=pcolor][data-c="2"]'); pg.wait_for_timeout(150)

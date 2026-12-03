@@ -6,6 +6,15 @@
  */
 const UPDATES = [
   {
+    id: 4,
+    items: [
+      [
+        'Female body map',
+        'The body map can now show a female figure. Pick Male or Female in Settings, under Appearance.'
+      ]
+    ]
+  },
+  {
     id: 3,
     items: [
       [
